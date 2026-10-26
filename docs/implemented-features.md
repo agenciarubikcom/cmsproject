@@ -359,6 +359,12 @@ Posiciones publicitarias reutilizables y un objeto **Banner** que las coloca en 
 - Se rechazan snippets con credenciales aparentes.
 - Los permisos son simulados: el control real necesita backend.
 
+## 47. Cabecera de notas y secciones sin texto de más
+
+- **Confirmado:** el usuario veía en la cabecera más de lo que había cargado en el menú. El elemento «Cabecera del sitio» de las plantillas de notas y secciones agregaba siempre el nombre de la sección debajo del logo, y en una nota de Economía se veía «Economía» dos veces.
+- **Ahora:** por defecto la cabecera muestra solo el logo y el menú, igual que en Portada. La opción «Mostrar la sección debajo del logo» (`showSection`, en el editor de plantillas) lo recupera.
+- **El menú no tenía errores:** lo que dibuja el sitio coincide con lo guardado en Menús (buscador, Ciudad, Economía, Ciencia, Cultura y Deportes).
+
 ## 46. El panel en `/cms-edit`
 
 - **Dónde:** el administrador vive en `/cms-edit` del mismo dominio del sitio. En local, http://localhost:5173/cms-edit/ o, desde el sitio, http://localhost:5175/cms-edit/.

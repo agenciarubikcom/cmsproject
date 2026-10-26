@@ -136,6 +136,8 @@ export interface ElementConfig {
   height?: number
   /** tags: mostrar como “#tag” */
   hashPrefix?: boolean
+  /** cabecera-sitio: el nombre de la sección debajo del logo (apagado: solo logo y menú, como en General). */
+  showSection?: boolean
   /** seccion-encabezado: qué muestra además del nombre. */
   showDescription?: boolean
   showImage?: boolean

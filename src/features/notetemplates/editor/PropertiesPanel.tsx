@@ -331,7 +331,7 @@ function ElementConfigFields({ c, el }: { c: Ctx; el: ElementInstance }) {
   const { options } = useSelectionOptions()
   const cfg = el.config
   const set = (patch: Partial<typeof cfg>, key?: string) => c.apply((t) => updateElement(t, el.id, { config: { ...cfg, ...patch } }), key)
-  const check = (k: 'showAuthor' | 'showDate' | 'showUpdated' | 'showReading' | 'ruled' | 'showCaption' | 'showCredit' | 'hashPrefix' | 'showDescription' | 'showImage' | 'showSubsections' | 'showPath' | 'includeSubsections' | 'showThumb' | 'showSummary' | 'loadMore', label: string) => (
+  const check = (k: 'showSection' | 'showAuthor' | 'showDate' | 'showUpdated' | 'showReading' | 'ruled' | 'showCaption' | 'showCredit' | 'hashPrefix' | 'showDescription' | 'showImage' | 'showSubsections' | 'showPath' | 'includeSubsections' | 'showThumb' | 'showSummary' | 'loadMore', label: string) => (
     <Checkbox label={label} checked={Boolean(cfg[k])} onChange={(e) => set({ [k]: e.target.checked })} data-testid={`ec-${k}`} />
   )
   switch (el.type) {
@@ -371,6 +371,8 @@ function ElementConfigFields({ c, el }: { c: Ctx; el: ElementInstance }) {
       )
     case 'tags':
       return check('hashPrefix', 'Mostrar con #')
+    case 'cabecera-sitio':
+      return check('showSection', 'Mostrar la sección debajo del logo')
     case 'seccion-encabezado':
       return (
         <div className="space-y-1.5">

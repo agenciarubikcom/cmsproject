@@ -116,7 +116,8 @@ function ElementContent({ el, note, section, notes, settings, mode, bp, span, sp
   switch (el.type) {
     case 'cabecera-sitio':
       // Menú del tipo de página (Menús, ADR 0022): el de las notas o el de las secciones.
-      return <SiteMenuHeader pageType={section ? 'seccion' : 'nota'} categoryId={section?.category.id} settings={settings} subtitle={note?.section ?? section?.category.name} />
+      // El nombre de la sección debajo del logo, solo si la plantilla lo pide (si no, logo y menú).
+      return <SiteMenuHeader pageType={section ? 'seccion' : 'nota'} categoryId={section?.category.id} settings={settings} subtitle={c.showSection ? (note?.section ?? section?.category.name) : undefined} />
     case 'pie-sitio':
       return <SiteFooter settings={settings} />
     case 'banner':

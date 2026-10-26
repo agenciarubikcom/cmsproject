@@ -182,6 +182,8 @@ export function normalizeConfig(type: ElementType, raw: unknown): ElementConfig 
       return { height: numIn(r.height, RANGES.height) ?? d.height }
     case 'tags':
       return { hashPrefix: bool(r.hashPrefix) ?? d.hashPrefix }
+    case 'cabecera-sitio':
+      return { showSection: bool(r.showSection) ?? d.showSection }
     case 'seccion-encabezado':
       return {
         showDescription: bool(r.showDescription) ?? d.showDescription,

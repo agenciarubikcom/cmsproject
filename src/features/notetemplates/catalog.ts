@@ -45,7 +45,7 @@ export const NEWS_PRESETS: Record<NewsPreset, { label: string; title: string; se
 }
 
 export const ELEMENT_TYPES: Record<ElementType, ElementTypeInfo> = {
-  'cabecera-sitio': { label: 'Cabecera del sitio', description: 'Logo y navegación, de General.', group: 'estructura', defaults: () => ({}), styles: ['marginTop', 'marginBottom'], single: true, pages: BOTH },
+  'cabecera-sitio': { label: 'Cabecera del sitio', description: 'Logo y navegación, de General.', group: 'estructura', defaults: () => ({ showSection: false }), styles: ['marginTop', 'marginBottom'], single: true, pages: BOTH },
   volanta: { label: 'Volanta', description: 'Antetítulo de la nota.', group: 'editorial', defaults: () => ({}), styles: TEXT_STYLES, single: true },
   titulo: { label: 'Título', description: 'Título de la nota (h1).', group: 'editorial', defaults: () => ({}), styles: TEXT_STYLES, single: true },
   bajada: { label: 'Bajada', description: 'Resumen de la nota.', group: 'editorial', defaults: () => ({}), styles: TEXT_STYLES, single: true },

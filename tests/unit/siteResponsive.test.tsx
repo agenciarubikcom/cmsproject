@@ -65,3 +65,12 @@ describe('módulos por tamaño de pantalla', () => {
     expect(moduleResponsive(def, undefined, 'portada', { desktop: 4, tablet: 12, mobile: 12 }).grid).toEqual({ desktop: 'mobile', tablet: 'tablet', mobile: 'mobile' })
   })
 })
+
+describe('cabecera del sitio en las plantillas', () => {
+  it('el nombre de la sección debajo del logo, solo si se pide (antes salía siempre)', async () => {
+    const { normalizeConfig } = await import('../../src/features/notetemplates/model')
+    expect(normalizeConfig('cabecera-sitio', {})).toEqual({ showSection: false })
+    expect(normalizeConfig('cabecera-sitio', { showSection: true })).toEqual({ showSection: true })
+    expect(normalizeConfig('cabecera-sitio', { showSection: 'si' })).toEqual({ showSection: false })
+  })
+})
