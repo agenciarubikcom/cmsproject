@@ -6,6 +6,9 @@ export interface NoteTemplatesStore {
   defaultId: string
   /** Predeterminada de las secciones (ADR 0020). */
   defaultSectionId: string
+  /** Plantilla de las páginas de tags y de autores (ADR 0035); '' = la predeterminada de secciones. */
+  tagTemplateId: string
+  authorTemplateId: string
   /** Plantilla con la que se muestra una nota: la asignada o, si no hay o ya no existe, la predeterminada. */
   templateFor: (templateId: string | undefined) => NoteTemplate
   /** Crea o reemplaza una plantilla y la guarda (actualiza la fecha de modificación). */
@@ -17,6 +20,7 @@ export interface NoteTemplatesStore {
   /** La predeterminada no se puede desactivar. */
   setActive: (id: string, active: boolean) => Promise<boolean>
   setDefault: (id: string) => Promise<boolean>
+  setListingTemplate: (kind: 'tag' | 'autor', id: string) => Promise<boolean>
   /** Las predeterminadas no se pueden eliminar; las notas (o secciones) que usaban la eliminada pasan a la predeterminada (o heredan). */
   deleteTemplate: (id: string) => Promise<boolean>
   restoreDemo: () => Promise<void>

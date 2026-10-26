@@ -5,6 +5,7 @@ import type { Category } from '../taxonomy/types'
 import type { ElementConfig } from './types'
 
 export interface SectionSubject {
+  /** La categoría. En un tag o un autor (ADR 0035), una equivalente con su nombre, descripción e imagen. */
   category: Category
   /** De la raíz hasta la superior inmediata. */
   ancestors: Category[]
@@ -12,6 +13,41 @@ export interface SectionSubject {
   children: Category[]
   /** La categoría y todas sus subcategorías (para “incluir subsecciones”). */
   withDescendants: string[]
+  /** Página de un tag o de un autor (ADR 0035): el listado filtra por eso en lugar de por categoría. */
+  listing?: { kind: 'tag'; tagId: string } | { kind: 'autor'; authorId: string }
+}
+
+/** Lo que muestra el encabezado de la página de un tag o de un autor. */
+export interface ListingInfo {
+  id: string
+  name: string
+  slug: string
+  description: string
+  image?: string
+  imageAlt?: string
+}
+
+/**
+ * La página de un tag o de un autor como una sección (ADR 0035): misma plantilla (Diseño de secciones),
+ * con una categoría equivalente (sin superiores ni subsecciones) y el listado filtrado por el tag o la firma.
+ */
+export function listingSubject(kind: 'tag' | 'autor', info: ListingInfo): SectionSubject {
+  const category: Category = {
+    id: `${kind}:${info.id}`,
+    name: info.name,
+    slug: info.slug,
+    description: info.description,
+    image: info.image ?? '',
+    imageAlt: info.imageAlt ?? '',
+    parentId: null,
+    active: true,
+    sortOrder: 0,
+    seoTitle: '',
+    seoDescription: '',
+    createdAt: '',
+    updatedAt: '',
+  }
+  return { category, ancestors: [], children: [], withDescendants: [], listing: kind === 'tag' ? { kind, tagId: info.id } : { kind, authorId: info.id } }
 }
 
 export function sectionSubject(categoryId: string, categories: Category[]): SectionSubject | null {
@@ -34,8 +70,13 @@ export function sectionSubject(categoryId: string, categories: Category[]): Sect
 /** Selección del listado de la sección: publicadas de la categoría (y sus subsecciones), las más recientes. */
 export function sectionListSelection(subject: SectionSubject, c: ElementConfig, shown: number): SelectionConfig {
   const base = defaultSelection('automatico', shown)
-  const sections = c.includeSubsections ? subject.withDescendants : [CONTEXT_VALUE]
-  return { ...base, include: { ...base.include, sections }, offset: c.skip ?? 0, limit: shown }
+  const include =
+    subject.listing?.kind === 'tag'
+      ? { ...base.include, tags: [subject.listing.tagId] }
+      : subject.listing?.kind === 'autor'
+        ? { ...base.include, authors: [subject.listing.authorId] }
+        : { ...base.include, sections: c.includeSubsections ? subject.withDescendants : [CONTEXT_VALUE] }
+  return { ...base, include, offset: c.skip ?? 0, limit: shown }
 }
 
 /**

@@ -16,7 +16,7 @@ import type { Breakpoint } from '../portada/types'
 import { displayCopete, displayMedia, displayTitle, displayTitleStyle, formatDate, hasMedia, type ResolvedItem } from '../portada/selectors'
 import type { ResolvedModule } from './types'
 import type { ModuleResponsive } from './responsive'
-import { perViewport, rbVars } from '../general/site/responsive'
+import { perViewport, rbVars, type PerViewport } from '../general/site/responsive'
 
 const GRID: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4' }
 const RATIO: Record<ResolvedModule['imageRatio'], string> = { '16/9': 'aspect-video', '4/3': 'aspect-[4/3]', '1/1': 'aspect-square' }
@@ -46,8 +46,8 @@ export function ModuleView({
   responsive?: ModuleResponsive
   /** Grilla: colocación (para registrar los clics del sponsor). */
   placementId?: string
-  /** Grilla: el lugar ocupa todo el ancho de la página (su fondo puede llegar a los bordes, ADR 0034). */
-  fullWidth?: boolean
+  /** Grilla: en qué tamaños el lugar ocupa todo el ancho de la página (su fondo puede llegar a los bordes, ADR 0034). */
+  fullWidth?: PerViewport<boolean>
   /** Grilla: versión reducida (Modo Contenido compacto). */
   density?: 'normal' | 'compacta'
   /**
@@ -126,7 +126,7 @@ function GridModuleView({
   breakpoint,
   layouts,
   placementId,
-  fullWidth = false,
+  fullWidth,
   density = 'normal',
   surface,
 }: {
@@ -138,7 +138,7 @@ function GridModuleView({
   breakpoint: Breakpoint | 'auto'
   layouts?: Record<Breakpoint, Breakpoint>
   placementId?: string
-  fullWidth?: boolean
+  fullWidth?: PerViewport<boolean>
   density?: 'normal' | 'compacta'
   surface: 'panel' | 'public'
 }) {

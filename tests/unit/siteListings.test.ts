@@ -47,3 +47,30 @@ describe('direcciones', () => {
     }
   })
 })
+
+describe('páginas de tags y autores con plantilla de sección (ADR 0035)', () => {
+  it('la «sección» de un tag o un autor filtra su listado por eso', async () => {
+    const { listingSubject, sectionListNotes } = await import('../../src/features/notetemplates/section')
+    const list = [note('t', '2026-03-01', { tagIds: ['t1'], status: 'publicada' }), note('a', '2026-02-01', { authorId: 'a2', status: 'publicada' }), note('otra', '2026-01-01', { status: 'publicada' })]
+    const tag = listingSubject('tag', { id: 't1', name: 'Puerto', slug: 'puerto', description: '' })
+    expect(tag.category).toMatchObject({ id: 'tag:t1', name: 'Puerto', parentId: null })
+    expect(sectionListNotes(tag, list as never, {}, 10).items.map((n) => n.id)).toEqual(['t'])
+    const author = listingSubject('autor', { id: 'a2', name: 'Ana', slug: 'ana', description: 'Bio' })
+    expect(sectionListNotes(author, list as never, {}, 10).items.map((n) => n.id)).toEqual(['a'])
+  })
+
+  it('plantilla elegida (de sección y activa) o la predeterminada de secciones', async () => {
+    const { listingTemplate } = await import('../../src/features/notetemplates/model')
+    const t = (id: string, pageType: 'seccion' | 'articulo', active = true) => ({ id, pageType, active }) as never
+    const data = { templates: [t('st-a', 'seccion'), t('st-b', 'seccion'), t('st-off', 'seccion', false), t('nt', 'articulo')], defaultSectionId: 'st-a', tagTemplateId: 'st-b', authorTemplateId: 'st-off' }
+    expect(listingTemplate('tag', data)?.id).toBe('st-b')
+    expect(listingTemplate('autor', data)?.id).toBe('st-a')
+    expect(listingTemplate('tag', { ...data, tagTemplateId: 'nt' })?.id).toBe('st-a')
+  })
+
+  it('fondo a todo el ancho por tamaño de pantalla', async () => {
+    const { bleedClasses } = await import('../../src/features/general/site/responsive')
+    expect(bleedClasses({ desktop: true, tablet: true, mobile: true })).toBe('site-bleed')
+    expect(bleedClasses({ desktop: false, tablet: true, mobile: true })).toBe('rb-bleed-tablet rb-bleed-mobile')
+  })
+})

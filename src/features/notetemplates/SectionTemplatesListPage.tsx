@@ -3,7 +3,8 @@ import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button, IconButton } from '../../components/ui/Button'
 import { useConfirm } from '../../components/ui/confirmContext'
-import { Badge } from '../../components/ui/Field'
+import { Badge, Field, Select } from '../../components/ui/Field'
+import { surfaceClass } from '../../components/ui/uiStyles'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { StatusLabel } from '../../components/ui/StatusLabel'
 import { useToast } from '../../components/ui/toastContext'
@@ -12,6 +13,45 @@ import { allElements, resolveSectionTemplate } from './model'
 import { useNoteTemplates } from './noteTemplatesStoreContext'
 import { sectionPreviewPath } from './section'
 import type { NoteTemplate } from './types'
+
+/**
+ * Plantillas de las páginas de tags y de autores (ADR 0035): usan las de sección, con su encabezado y su
+ * listado filtrado por el tag o la firma. Sin elegir, la predeterminada de secciones.
+ */
+function ListingTemplatesCard({ sections, defaultName }: { sections: NoteTemplate[]; defaultName: string }) {
+  const { tagTemplateId, authorTemplateId, setListingTemplate } = useNoteTemplates()
+  const toast = useToast()
+  const active = sections.filter((t) => t.active)
+  const choose = async (kind: 'tag' | 'autor', id: string) => {
+    if (await setListingTemplate(kind, id)) toast.success(kind === 'tag' ? 'Se cambió la plantilla de las páginas de tags.' : 'Se cambió la plantilla de las páginas de autores.')
+  }
+  const select = (kind: 'tag' | 'autor', value: string, label: string) => (
+    <Field label={label} htmlFor={`st-listing-${kind}`}>
+      <Select id={`st-listing-${kind}`} value={active.some((t) => t.id === value) ? value : ''} onChange={(e) => void choose(kind, e.target.value)} data-testid={`st-listing-${kind}`}>
+        <option value="">La predeterminada de secciones{defaultName ? ` (${defaultName})` : ''}</option>
+        {active.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  )
+  return (
+    <section className={`${surfaceClass} space-y-3 p-4`} aria-labelledby="st-listing-title" data-testid="st-listing">
+      <div>
+        <h2 id="st-listing-title" className="text-sm font-semibold text-ink">
+          Páginas de tags y de autores
+        </h2>
+        <p className="text-xs text-ink-secondary">En el sitio, /tag/… y /autor/… usan una plantilla de sección: su encabezado muestra el tag o la firma, y el listado, sus noticias.</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {select('tag', tagTemplateId, 'Plantilla de las páginas de tags')}
+        {select('autor', authorTemplateId, 'Plantilla de las páginas de autores')}
+      </div>
+    </section>
+  )
+}
 
 /** /disenos-secciones · Plantillas de la página de una sección (categoría, ADR 0020). */
 export function SectionTemplatesListPage() {
@@ -80,6 +120,7 @@ export function SectionTemplatesListPage() {
         }
       />
       <div className="max-w-[1200px] space-y-4 p-5 sm:p-6">
+        <ListingTemplatesCard sections={sections} defaultName={defaultName} />
         <ul className="grid gap-3 md:grid-cols-2" data-testid="st-list">
           {sections.map((t) => {
             const u = usage.get(t.id) ?? { own: [], inherited: [] }

@@ -37,6 +37,7 @@ export function SectionHeader({ el, subject, mode }: { el: ElementInstance; subj
         </nav>
       )}
       {c.showImage && category.image && <MediaImg src={category.image} alt={category.imageAlt} className="max-h-56 w-full rounded object-cover" />}
+      {subject.listing && <p className="font-site-meta text-xs font-bold tracking-wider text-site-accent uppercase">{subject.listing.kind === 'tag' ? 'Tag' : 'Autor'}</p>}
       <h1
         className="font-site-heading text-site-text"
         style={{ fontSize: 'var(--nt-title-size)', fontWeight: 'var(--nt-title-weight)' as CSSProperties['fontWeight'], lineHeight: 'var(--nt-title-lh)', textAlign: 'var(--nt-title-align)' as CSSProperties['textAlign'] }}

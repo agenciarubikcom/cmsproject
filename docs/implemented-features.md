@@ -359,6 +359,12 @@ Posiciones publicitarias reutilizables y un objeto **Banner** que las coloca en 
 - Se rechazan snippets con credenciales aparentes.
 - Los permisos son simulados: el control real necesita backend.
 
+## 50. Tags y autores con plantilla; fondos a todo el ancho en columnas angostas
+
+- **Tags y autores:** `/tag/…` y `/autor/…` se dibujan con una plantilla de Diseño de secciones (cabecera, encabezado, listado, módulos, banners y pie). En Diseño de secciones se elige cuál usa cada uno; si no, la predeterminada de secciones.
+- **Columnas angostas:** un bloque con color en una columna angosta lleva el fondo hasta los bordes en tablet y en celular, donde ocupa toda la pantalla.
+- **Detalle:** ADR 0035.
+
 ## 49. Logotipo de la cabecera: SVG y medidas
 
 - **Confirmado (el SVG no se veía):** un SVG sin `width`/`height` (solo `viewBox`) no tiene medidas propias. Con alto máximo y ancho automático, dentro del enlace de la cabecera quedaba en 0 × 0. Reproducido en el navegador.

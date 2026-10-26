@@ -57,7 +57,7 @@ function LoadedTemplates({ initial, children }: { initial: NoteTemplatesLoadResu
   const commit = useCallback(
     async (next: NoteTemplatesData) => {
       try {
-        await (await ops()).noteTemplatesRepository.save({ templates: next.templates, defaultId: next.defaultId, defaultSectionId: next.defaultSectionId })
+        await (await ops()).noteTemplatesRepository.save({ templates: next.templates, defaultId: next.defaultId, defaultSectionId: next.defaultSectionId, tagTemplateId: next.tagTemplateId ?? '', authorTemplateId: next.authorTemplateId ?? '' })
         current.current = next
         setData(next)
         return true
@@ -140,6 +140,16 @@ function LoadedTemplates({ initial, children }: { initial: NoteTemplatesLoadResu
     [commit],
   )
 
+  /** Plantilla de las páginas de tags o de autores (ADR 0035); '' = la predeterminada de secciones. */
+  const setListingTemplate = useCallback(
+    async (kind: 'tag' | 'autor', id: string) => {
+      const d = current.current
+      if (id && !d.templates.some((t) => t.id === id && t.pageType === 'seccion' && t.active)) return false
+      return commit(kind === 'tag' ? { ...d, tagTemplateId: id } : { ...d, authorTemplateId: id })
+    },
+    [commit],
+  )
+
   const deleteTemplate = useCallback(
     async (id: string) => {
       const d = current.current
@@ -154,8 +164,23 @@ function LoadedTemplates({ initial, children }: { initial: NoteTemplatesLoadResu
   }, [commit])
 
   const value = useMemo<NoteTemplatesStore>(
-    () => ({ templates: data.templates, defaultId: data.defaultId, defaultSectionId: data.defaultSectionId, templateFor, saveTemplate, createTemplate, duplicateTemplate, setActive, setDefault, deleteTemplate, restoreDemo }),
-    [data, templateFor, saveTemplate, createTemplate, duplicateTemplate, setActive, setDefault, deleteTemplate, restoreDemo],
+    () => ({
+      templates: data.templates,
+      defaultId: data.defaultId,
+      defaultSectionId: data.defaultSectionId,
+      tagTemplateId: data.tagTemplateId ?? '',
+      authorTemplateId: data.authorTemplateId ?? '',
+      templateFor,
+      saveTemplate,
+      createTemplate,
+      duplicateTemplate,
+      setActive,
+      setDefault,
+      setListingTemplate,
+      deleteTemplate,
+      restoreDemo,
+    }),
+    [data, templateFor, saveTemplate, createTemplate, duplicateTemplate, setActive, setDefault, setListingTemplate, deleteTemplate, restoreDemo],
   )
   return <NoteTemplatesContext.Provider value={value}>{children}</NoteTemplatesContext.Provider>
 }

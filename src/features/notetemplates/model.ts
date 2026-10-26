@@ -5,24 +5,7 @@ import { HEX } from '../../lib/color'
 import { normalizeSelection } from '../contenidos/selection'
 import { SYSTEM_FONTS } from '../general/defaults'
 import { allowedIn, ELEMENT_TYPES, NEWS_PRESETS } from './catalog'
-import type {
-  Align,
-  Breakpoint,
-  ElementConfig,
-  ElementInstance,
-  ElementStyle,
-  ElementType,
-  ImageRatio,
-  ImageWidth,
-  NewsPreset,
-  NoteTemplate,
-  PageStyles,
-  SectionListStyle,
-  TemplatePageKind,
-  RegionStyle,
-  TemplateColumn,
-  TemplateRegion,
-} from './types'
+import type { Align, Breakpoint, ElementConfig, ElementInstance, ElementStyle, ElementType, ImageRatio, ImageWidth, NewsPreset, NoteTemplate, PageStyles, SectionListStyle, TemplatePageKind, RegionStyle, TemplateColumn, TemplateRegion, NoteTemplatesData } from './types'
 
 /**
  * v2 (ADR 0012): los filtros de las listas de noticias usan ids de categorías y tags.
@@ -542,4 +525,14 @@ export function resolveSectionTemplate(categoryId: string, categories: SectionRe
   }
   const fallback = templates.find((t) => t.id === defaultSectionId && t.pageType === 'seccion') ?? templates.find((t) => t.pageType === 'seccion')
   return fallback ? { template: fallback, source: 'predeterminada' } : null
+}
+
+/**
+ * Plantilla de las páginas de tags o de autores (ADR 0035): la elegida en Diseño de secciones si existe y
+ * está activa; si no, la predeterminada de secciones.
+ */
+export function listingTemplate(kind: 'tag' | 'autor', data: Pick<NoteTemplatesData, 'templates' | 'defaultSectionId' | 'tagTemplateId' | 'authorTemplateId'>): NoteTemplate | null {
+  const chosen = kind === 'tag' ? data.tagTemplateId : data.authorTemplateId
+  const sections = data.templates.filter((t) => t.pageType === 'seccion')
+  return sections.find((t) => t.id === chosen && t.active) ?? sections.find((t) => t.id === data.defaultSectionId) ?? sections[0] ?? null
 }

@@ -54,6 +54,17 @@ export function hideClasses(visible: (bp: SiteBreakpoint) => boolean): string {
     .join(' ')
 }
 
+/**
+ * Clases para que el fondo llegue a los bordes de la pantalla (ADR 0034) en los tamaños en que el bloque
+ * ocupa todo el ancho: `site-bleed` si es en todos; si no, `rb-bleed-<tamaño>` en cada uno.
+ */
+export function bleedClasses(fullWidth: PerViewport<boolean>): string {
+  if (VIEWPORTS.every((bp) => fullWidth[bp])) return 'site-bleed'
+  return VIEWPORTS.filter((bp) => fullWidth[bp])
+    .map((bp) => `rb-bleed-${bp}`)
+    .join(' ')
+}
+
 /** Clase para mostrar algo solo en un tamaño. */
 export const onlyClass = (bp: SiteBreakpoint) => VIEWPORTS.filter((x) => x !== bp).map((x) => `rb-hide-${x}`).join(' ')
 
@@ -66,6 +77,8 @@ export function responsiveCss(b: SiteLayout['breakpoints']): string {
       ...Object.entries(PROPS).map(([k, prop]) => `.rb-${k}{${prop}:var(--${k}-${s})}`),
       ...Object.entries(VARS).map(([k, v]) => `.rb-${k}{${v}:var(--${k}-${s})}`),
       `.block-tile{grid-column:calc(var(--${s}-x) + 1) / span var(--${s}-w);grid-row:calc(var(--${s}-y) + 1) / span var(--${s}-h)}`,
+      // Fondo a todo el ancho solo en este tamaño (ADR 0034): un bloque de una columna angosta que se apila.
+      `.site-root .rb-bleed-${bp}{box-shadow:0 0 0 100vmax var(--bleed);clip-path:inset(0 -100vmax)}`,
     ]
     return `@media ${mediaQuery(bp, b)}{${rules.join('')}}`
   }).join('\n')

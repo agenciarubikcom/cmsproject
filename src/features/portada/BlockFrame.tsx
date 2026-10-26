@@ -2,7 +2,7 @@
 // logo) y sponsor. Envuelve la grilla de noticias sin tocarla: el encabezado y el sponsor no son
 // noticias ni ocupan columnas de la distribución (ADR 0007).
 import { Fragment, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
-import { hideClasses, VIEWPORTS } from '../general/site/responsive'
+import { bleedClasses, hideClasses, VIEWPORTS, type PerViewport } from '../general/site/responsive'
 import { headerHasLogo, headerHasTitle, resolveBlockColors, resolveHeaderColors, resolveLink, sponsorVisible, TITLE_SIZES, visibleSponsors, type LinkContext, type ResolvedLink } from './blockDesign'
 import { trackSponsorClick } from './sponsorTracking'
 import type { BlockDesign, BlockImage, Breakpoint, HAlign } from './types'
@@ -45,8 +45,11 @@ interface BlockFrameProps {
   navigable?: boolean
   /** Recorta el contenido a las esquinas redondeadas (desactivado en el editor, por Gridstack). */
   clip?: boolean
-  /** El bloque ocupa todo el ancho de la página: con su opción, el fondo llega a los bordes (ADR 0034). */
-  fullWidth?: boolean
+  /**
+   * En qué tamaños de pantalla el bloque ocupa todo el ancho de la página: ahí, con su opción, el fondo llega
+   * a los bordes (ADR 0034). Una columna angosta lo ocupa solo en tablet y en celular, donde se apila.
+   */
+  fullWidth?: PerViewport<boolean>
   testId?: string
 }
 
@@ -92,7 +95,7 @@ function MaybeLink({ link, children, className, testId, onActivate, navigable, l
 }
 
 /** Bloque en grilla con su diseño. `children` es la grilla de noticias (vista o editor Gridstack). */
-export function BlockFrame({ design, objectId, objectName, pageId, doc, breakpoint, children, compact = false, siteBackground, navigable = false, clip = true, fullWidth = false, testId }: BlockFrameProps) {
+export function BlockFrame({ design, objectId, objectName, pageId, doc, breakpoint, children, compact = false, siteBackground, navigable = false, clip = true, fullWidth, testId }: BlockFrameProps) {
   const { appearance: a, header: h, sponsor: s } = design
   const colors = resolveBlockColors(a, siteBackground)
   const hc = resolveHeaderColors(design, colors)
@@ -285,7 +288,7 @@ export function BlockFrame({ design, objectId, objectName, pageId, doc, breakpoi
     marginBottom: a.marginBottom && !compact ? a.marginBottom : undefined,
     overflow: clip && a.borderRadius ? 'clip' : undefined,
   }
-  const bleed = fullWidth && a.fullBleed && Boolean(colors.background)
+  const bleed = fullWidth && a.fullBleed && colors.background ? bleedClasses(fullWidth) : ''
   if (bleed) (frameStyle as Record<string, unknown>)['--bleed'] = colors.background
 
   // Un encabezado por cada forma distinta que toma según el tamaño (casi siempre, una sola).
@@ -299,7 +302,7 @@ export function BlockFrame({ design, objectId, objectName, pageId, doc, breakpoi
 
   return (
     <section
-      className={bleed ? 'site-bleed' : undefined}
+      className={bleed || undefined}
       data-testid={testId ?? `block-frame-${objectId}`}
       data-block-bg={colors.background ?? 'transparente'}
       data-block-text={colors.text ?? 'tema'}

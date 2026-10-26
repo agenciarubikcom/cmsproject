@@ -16,7 +16,7 @@ import { usePlacement } from './usePlacement'
  * `bp: 'auto'` (sitio público): el tamaño lo elige CSS; `spans` es el ancho del lugar en cada tamaño de
  * pantalla (las regiones se apilan fuera de escritorio).
  */
-export function PortadaModule({ object, page, bp, span, spans, fullWidth = false, editor = false }: { object: PortadaObject; page: Page; bp: ViewBreakpoint; span: number; spans?: PerViewport<number>; fullWidth?: boolean; editor?: boolean }) {
+export function PortadaModule({ object, page, bp, span, spans, fullWidth, editor = false }: { object: PortadaObject; page: Page; bp: ViewBreakpoint; span: number; spans?: PerViewport<number>; fullWidth?: PerViewport<boolean>; editor?: boolean }) {
   const { data } = usePortada()
   const state = usePlacement(object.id, object.module?.moduleId, { kind: 'portada', breakpoint: bp === 'auto' ? 'desktop' : bp, span: bp === 'auto' ? (spans?.desktop ?? span) : span })
   const note = (text: string, link?: boolean) =>

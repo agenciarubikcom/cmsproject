@@ -208,4 +208,7 @@ export interface NoteTemplatesData {
   defaultId: string
   /** Plantilla de las secciones que no eligen una ni la heredan (ADR 0020). */
   defaultSectionId: string
+  /** Plantilla (de sección) de las páginas de tags y de autores (ADR 0035). Vacía: la predeterminada de secciones. */
+  tagTemplateId?: string
+  authorTemplateId?: string
 }

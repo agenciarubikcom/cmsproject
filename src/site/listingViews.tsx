@@ -1,9 +1,8 @@
-// Listados del sitio público (ADR 0030): las notas de un tag, de un autor y la búsqueda. Con el aspecto
-// del sitio (tokens `*-site-*` de General), la cabecera y el pie de siempre y paginación con enlaces
-// (`?pagina=`), que los buscadores pueden seguir.
+// Listados del sitio público (ADR 0030 y 0035). Las páginas de un tag y de un autor se dibujan con su
+// plantilla de Diseño de secciones, como una sección. La búsqueda, con un listado simple: el aspecto del
+// sitio (tokens `*-site-*` de General), la cabecera y el pie de siempre y paginación con enlaces (`?pagina=`).
 import type { ReactNode } from 'react'
 import { Form, Link, useNavigate } from 'react-router'
-import { MediaImg } from '../components/ui/MediaImg'
 import { useContenidos } from '../features/contenidos/contenidosStoreContext'
 import { PromoMedia } from '../features/contenidos/PromoMedia'
 import { promoView } from '../features/contenidos/promo'
@@ -11,12 +10,17 @@ import { formatDateTime } from '../features/contenidos/selectors'
 import type { Note } from '../features/contenidos/types'
 import { useSettings } from '../features/general/settingsStoreContext'
 import { SiteFooter } from '../features/general/site/SiteChrome'
-import { authorHref, authorSlug, searchHref, tagHref, useNoteHref } from '../features/general/site/surface'
+import { authorSlug, searchHref, useNoteHref } from '../features/general/site/surface'
+import { listingTemplate } from '../features/notetemplates/model'
+import { NoteTemplateView } from '../features/notetemplates/NoteTemplateView'
+import { useNoteTemplates } from '../features/notetemplates/noteTemplatesStoreContext'
+import { listingSubject, type ListingInfo } from '../features/notetemplates/section'
+import { resolvePage } from '../features/notetemplates/styles'
 import { SiteMenuHeader } from '../features/menus/SiteMenuHeader'
 import { useTaxonomy } from '../features/taxonomy/taxonomyStoreContext'
 import { useUsuarios } from '../features/usuarios/usuariosStoreContext'
 import { MAX_SEARCH } from '../features/contenidos/search'
-import { notesForAuthor, notesForTag, paginate } from './listings'
+import { paginate } from './listings'
 import { NotFoundView, SiteFrame } from './pages'
 
 /** Una nota en un listado. */
@@ -112,23 +116,37 @@ function ListingPage({ label, title, description, image, notes, page, base, empt
   )
 }
 
-/** Las notas de un tag. La ruta ya comprobó que existe y tiene notas. */
-export function TagView({ slug, page }: { slug: string; page: number }) {
-  const { tags } = useTaxonomy()
+/**
+ * Página de un tag o de un autor con su plantilla de Diseño de secciones (ADR 0035): encabezado, listado,
+ * módulos, banners, cabecera y pie, como una sección. El listado filtra por el tag o por la firma.
+ */
+function ListingTemplatePage({ kind, info, testId }: { kind: 'tag' | 'autor'; info: ListingInfo; testId: string }) {
   const { notes } = useContenidos()
+  const data = useNoteTemplates()
+  const { saved: settings } = useSettings()
+  const template = listingTemplate(kind, data)
+  if (!template) return <NotFoundView />
+  return (
+    <SiteFrame background={resolvePage(template.styles, settings).pageBg.value}>
+      <NoteTemplateView key={`${kind}-${info.id}`} template={template} section={listingSubject(kind, info)} notes={notes} settings={settings} breakpoint="auto" testId={testId} />
+    </SiteFrame>
+  )
+}
+
+/** Las notas de un tag. La ruta ya comprobó que existe y tiene notas. */
+export function TagView({ slug }: { slug: string }) {
+  const { tags } = useTaxonomy()
   const tag = tags.find((t) => t.slug === slug && t.active)
   if (!tag) return <NotFoundView />
-  const image = tag.image ? <MediaImg src={tag.image} alt={tag.imageAlt} className="size-20 shrink-0 rounded object-cover" /> : undefined
-  return <ListingPage label="Tag" title={tag.name} description={tag.description} image={image} notes={notesForTag(notes, tag.id)} page={page} base={tagHref(tag)} empty="Todavía no hay noticias con este tag." testId="site-tag" />
+  return <ListingTemplatePage kind="tag" info={{ id: tag.id, name: tag.name, slug: tag.slug, description: tag.description, image: tag.image, imageAlt: tag.imageAlt }} testId="site-tag" />
 }
 
 /** Las notas firmadas por un autor. */
-export function AuthorView({ slug, page }: { slug: string; page: number }) {
+export function AuthorView({ slug }: { slug: string }) {
   const { users } = useUsuarios()
-  const { notes } = useContenidos()
   const author = users.find((u) => authorSlug(u, users) === slug)
   if (!author) return <NotFoundView />
-  return <ListingPage label="Autor" title={author.name} description={author.bio} notes={notesForAuthor(notes, author.id)} page={page} base={authorHref(author, users)} empty="Todavía no hay noticias de este autor." testId="site-author" />
+  return <ListingTemplatePage kind="autor" info={{ id: author.id, name: author.name, slug, description: author.bio }} testId="site-author" />
 }
 
 /** Resultados de una búsqueda: `ids` los calculó el servidor (con el cuerpo de las notas, que no viaja). */

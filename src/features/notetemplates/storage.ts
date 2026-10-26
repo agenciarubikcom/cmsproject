@@ -45,8 +45,17 @@ export function normalizeTemplatesData(raw: unknown, now: string): NoteTemplates
   }
   const defaultId = pick(r.defaultId, 'articulo')
   const defaultSectionId = pick(r.defaultSectionId, 'seccion', DEFAULT_SECTION_TEMPLATE_ID)
+  // Plantillas de tags y de autores (ADR 0035): solo de sección; vacía = la predeterminada de secciones.
+  const listing = (id: unknown) => (typeof id === 'string' && templates.some((t) => t.id === id && t.pageType === 'seccion') ? id : '')
   // Las predeterminadas siempre están activas (las usan las notas y las secciones sin plantilla).
-  return { schemaVersion: NOTE_TEMPLATES_SCHEMA_VERSION, templates: templates.map((t) => (t.id === defaultId || t.id === defaultSectionId ? { ...t, active: true } : t)), defaultId, defaultSectionId }
+  return {
+    schemaVersion: NOTE_TEMPLATES_SCHEMA_VERSION,
+    templates: templates.map((t) => (t.id === defaultId || t.id === defaultSectionId ? { ...t, active: true } : t)),
+    defaultId,
+    defaultSectionId,
+    tagTemplateId: listing(r.tagTemplateId),
+    authorTemplateId: listing(r.authorTemplateId),
+  }
 }
 
 /**
