@@ -64,6 +64,13 @@
       "when": 1793056653255,
       "tag": "0008_registro_de_errores",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793057164722,
+      "tag": "0009_metricas",
+      "breakpoints": true
     }
   ]
 }

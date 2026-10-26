@@ -96,6 +96,7 @@ export const NAVIGATION: NavGroup[] = [
       m('reporte-productividad', 'Reporte de productividad', BarChart3, 'Métricas de producción por autor y sección.'),
       m('general', 'General', Settings, 'Configuración global del sitio: identidad, tema, tipografías, layout y SEO.', 'disponible', ['general.gestionar']),
       m('datos', 'Respaldo de datos', DatabaseBackup, 'Qué hay guardado, exportar e importar en JSON y copias de respaldo.', 'disponible', ['datos.gestionar']),
+      m('metricas', 'Métricas', BarChart3, 'Visitas del sitio: por día, notas y secciones más leídas, de dónde llegan y desde qué dispositivo.', 'disponible', ['metricas.ver']),
       m('sistema', 'Estado del sistema', Activity, 'Base de datos, disco, copias de seguridad y registro de errores.', 'disponible', ['sistema.ver']),
       m('novedades', 'Novedades', Bell, 'Cambios y anuncios del sistema.'),
     ],

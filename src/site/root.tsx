@@ -16,6 +16,7 @@ import { SiteProviders } from './SiteProviders'
 import { ConsentBar } from './Consent'
 import { readConsent, type Consent } from './consentPref'
 import { NotFoundView } from './pages'
+import { PageViews } from './PageViews'
 import { browserSite, siteData, siteSettings } from './siteData.server'
 
 export const links: LinksFunction = () => [{ rel: 'stylesheet', href: appCss }]
@@ -89,6 +90,8 @@ export default function App() {
       <Surface>
         <Outlet />
       </Surface>
+      {/* Visitas, sin cookies (ADR 0038). */}
+      <PageViews />
     </SiteProviders>
   )
 }

@@ -359,6 +359,14 @@ Posiciones publicitarias reutilizables y un objeto **Banner** que las coloca en 
 - Se rechazan snippets con credenciales aparentes.
 - Los permisos son simulados: el control real necesita backend.
 
+## 53. Métricas propias sin cookies
+
+- **Visitas:** el sitio cuenta cada página vista (al entrar y al navegar) sin cookies. Se guardan sumas por día, con tipo de página, de dónde llega (buscadores, redes, directo, interno, otros) y dispositivo.
+- **Visitantes por día:** con una huella que cambia cada día y se borra a los 2 días. No cuenta robots, precargas ni vistas previas.
+- **Pantalla «Métricas»** (permiso `metricas.ver`): 7, 30 o 90 días, con gráfico por día, notas y secciones más vistas, orígenes y dispositivos.
+- **Contenidos:** la lista de notas muestra las vistas de los últimos 30 días.
+- **Detalle:** ADR 0038.
+
 ## 52. Monitoreo
 
 - **Monitor externo:** `/healthz` (sitio) y `/api/healthz` (API) responden 503 si la base no responde o el disco está casi lleno. Un monitor como UptimeRobot avisa.

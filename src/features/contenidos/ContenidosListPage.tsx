@@ -20,6 +20,7 @@ import { CategorySelect } from '../taxonomy/CategorySelect'
 import { useTaxonomy } from '../taxonomy/taxonomyStoreContext'
 import { useContenidos } from './contenidosStoreContext'
 import { useNoteSearch } from './useNoteSearch'
+import { useNoteViews } from './useNoteViews'
 import { authorsOf, effectiveStatus, EMPTY_FILTERS, filterNotes, formatDayAndTime, sortNotes, type NoteFilters, type SortDir, type SortKey } from './selectors'
 import type { Note, NoteStatus } from './types'
 import { MediaImg } from '../../components/ui/MediaImg'
@@ -166,6 +167,8 @@ export function ContenidosListPage() {
   const now = useNow()
   // Búsqueda (ADR 0032): título, volanta, bajada, cuerpo y SEO; con la API, en español y por relevancia.
   const textSearch = useNoteSearch(filters.query)
+  // Vistas de cada nota en 30 días (Métricas, ADR 0038): solo con el permiso.
+  const views = useNoteViews()
   const byText = useMemo(() => (list: Note[]) => (textSearch.matches ? list.filter(textSearch.matches) : list), [textSearch])
   // Conteo por estado con los demás filtros aplicados (para las pestañas).
   const byStatus = useMemo(() => {
@@ -359,7 +362,10 @@ export function ContenidosListPage() {
                             <Link to={`/contenidos/${note.id}`} state={{ from: search }} className="line-clamp-2 font-semibold text-ink hover:text-primary hover:underline">
                               {note.title || 'Sin título'}
                             </Link>
-                            <p className="line-clamp-1 text-xs break-all text-ink-secondary">/{note.slug}</p>
+                            <p className="line-clamp-1 text-xs break-all text-ink-secondary">
+                              /{note.slug}
+                              {views && (views[note.id] ?? 0) > 0 && <span className="whitespace-nowrap" data-testid="row-views">{` · ${views[note.id].toLocaleString('es')} ${views[note.id] === 1 ? 'vista' : 'vistas'} en 30 días`}</span>}
+                            </p>
                             {note.tags.length > 0 && (
                               <p className="mt-0.5 line-clamp-1 text-xs text-ink-secondary" data-testid="row-tags">
                                 {note.tags.slice(0, 4).map((t) => `#${t}`).join(' ')}

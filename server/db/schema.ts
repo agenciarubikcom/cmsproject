@@ -2,7 +2,7 @@
 // sesión. Etapa 1: medios, usuarios, perfiles, revisión de duplicados, contraseñas y sesiones.
 // Etapa 2: categorías, tags, notas y sus tags. Etapa 3: archivos. Etapa 4: documentos.
 import { sql } from 'drizzle-orm'
-import { boolean, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { boolean, customType, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' })
 
@@ -367,4 +367,52 @@ export const errorEvents = pgTable(
     lastAt: ts('last_at').notNull().defaultNow(),
   },
   (t) => [index('error_events_last_idx').on(t.lastAt)],
+)
+
+// Métricas propias del sitio, sin cookies (ADR 0038). Solo sumas por día: nunca una fila por lector.
+// `kind` es el tipo de página y `ref_id` lo que se vio (nota, categoría, página, tag o autor; '' si nada).
+export const pageViews = pgTable(
+  'page_views',
+  {
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    day: date('day').notNull(),
+    kind: text('kind').notNull(),
+    refId: text('ref_id').notNull().default(''),
+    /** De dónde llegó: buscadores, redes, directo, otros o interno (desde el propio sitio). */
+    referrer: text('referrer').notNull(),
+    /** celular, tablet o escritorio. */
+    device: text('device').notNull(),
+    views: integer('views').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.day, t.kind, t.refId, t.referrer, t.device] }), index('page_views_ref_idx').on(t.tenantId, t.kind, t.refId, t.day)],
+)
+
+/** Visitantes distintos por día (la suma; las huellas viven aparte y se borran a los 2 días). */
+export const dailyVisitors = pgTable(
+  'daily_visitors',
+  {
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    day: date('day').notNull(),
+    visitors: integer('visitors').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.day] })],
+)
+
+/**
+ * Huella del día de cada visitante (para no contarlo dos veces ese día): un hash de su dirección y su
+ * navegador con un valor secreto que cambia cada día y no se guarda. No identifica a nadie y se borra a
+ * los 2 días.
+ */
+export const visitorHashes = pgTable(
+  'visitor_hashes',
+  {
+    tenantId: text('tenant_id').notNull(),
+    day: date('day').notNull(),
+    hash: text('hash').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.day, t.hash] })],
 )

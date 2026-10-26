@@ -66,9 +66,11 @@ Réplica local de estudio de un CMS editorial, inspirada en Thinkindot CMS. Es R
 - Migraciones al iniciar (solo sin la API; con la API los datos ya están en la base): `runStartupMigrations()` (`taxonomy/migration.ts`) después `runUsersStartupMigration()` (`usuarios/migration.ts`) y `runWidgetsStartupMigration()` (`reutilizables/migration.ts`, widgets → módulos) corren en `main.tsx` antes de dibujar, con copia previa e idempotentes. Esquemas actuales: Portada 7, Contenidos 3, plantillas de notas y secciones 3, taxonomía 1, archivos 1, usuarios 1, módulos 1, menús 1.
 - Si cambiás la forma de los datos guardados, subí la versión de esquema del módulo (`SCHEMA_VERSION` o `CONTENIDOS_SCHEMA_VERSION`) y agregá una migración en su `migrations.ts`. La excepción son los campos nuevos opcionales que se normalizan al leerlos, como `Page.blockDesigns`, `PortadaObject.banner`, `PortadaObject.selection`, `Page.selectionOverrides`, `Template.pageType`, `Note.embeds`, `Note.templateId`, `Note.designOverrides`, `Note.promo`, `NotePromo.clip`, `NotePromo.titleSize`, `PortadaItem.titleSize`, `PortadaObject.module`, los tipos `modulo`, `ModuleDefinition.grid` y el contenido de sus posiciones (`kind`, `image`, `video`, `html`, `titleSize`), `Category.templateId`, `Category.menuId` y `PortalPage.menuId`.
 
-## Monitoreo
+## Monitoreo y métricas
 
 Registrá los errores con `recordError` (`server/system/monitor.ts`, nunca con secretos: pasa por `scrub`); el estado para un monitor externo es `/healthz` y `/api/healthz` (ADR 0037). La dirección del lector la manda el servidor del sitio en `X-Forwarded-For` y la API le cree solo si viene de la misma máquina: nunca dejes pasar la que manda el navegador. Si agregás un POST público, sumalo a `PUBLIC_POSTS` de `server/site.ts` y ponele un tope.
+
+Métricas (ADR 0038): propias y sin cookies. El sitio cuenta las páginas solo desde `src/site/PageViews.tsx` (`POST /api/public/hit`), y la API guarda únicamente sumas por día (`page_views`) y huellas diarias con sal en memoria (`visitor_hashes`, se borran a los 2 días). Nunca guardes la dirección del lector, el navegador completo ni la URL de origen (solo su categoría, `referrerKind`), ni agregues cookies o identificadores persistentes. Para leerlas: `/api/metrics` y `/api/metrics/notes`, con `metricas.ver`.
 
 ## Git
 

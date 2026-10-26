@@ -19,6 +19,7 @@ import { registerPublicRoutes } from './public/routes'
 import { registerPreviewRoutes } from './preview/routes'
 import { recordError } from './system/monitor'
 import { registerSystemRoutes } from './system/routes'
+import { registerMetricsRoutes } from './metrics/routes'
 import { MediaFiles } from './media/repo'
 
 interface Session {
@@ -287,6 +288,8 @@ export function buildApp(db: Db, opts: { logger?: boolean; mediaDir?: string; ba
   registerPreviewRoutes(app, db, requireSession)
   // --- Monitoreo: estado, registro de errores y errores del navegador (ADR 0037) ---
   registerSystemRoutes(app, db, requireSession, { mediaDir: opts.mediaDir ?? config.mediaDir, backupDir: opts.backupDir ?? config.backupDir })
+  // --- Métricas propias del sitio, sin cookies (ADR 0038) ---
+  registerMetricsRoutes(app, db, requireSession)
 
   app.setErrorHandler((err, req, reply) => {
     app.log.error(err)
