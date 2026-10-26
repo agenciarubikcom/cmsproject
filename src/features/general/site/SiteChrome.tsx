@@ -1,0 +1,189 @@
+// Piezas del sitio público (cabecera, pie y redes) dibujadas con la configuración del sitio y las
+// variables --site-*. Las usan las previsualizaciones del panel (los enlaces no navegan: muestran su
+// destino) y el sitio público (ADR 0025), donde los enlaces son de verdad.
+import { SOCIAL_NETWORKS } from '../defaults'
+import { copyrightText, visibleSocial } from '../theme'
+import type { SiteSettings } from '../types'
+import { MediaImg } from '../../../components/ui/MediaImg'
+import type { MenuLinkView } from '../../menus/types'
+import type { ReactNode } from 'react'
+import { Search } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { safeSiteHref, useSiteSurface } from './surface'
+
+/**
+ * Enlace del sitio: en el sitio público navega (interno con el enrutador; externo en otra pestaña si se
+ * pidió, con `noopener`); en el panel no navega y muestra el destino.
+ */
+function SiteAnchor({ href, external, newTab = false, title, className = '', children }: { href: string; external: boolean; newTab?: boolean; title?: string; className?: string; children: ReactNode }) {
+  const { isPublic } = useSiteSurface()
+  if (!isPublic) return <span title={title ?? `${href}${newTab ? ' (pestaña nueva)' : ''}`} className={className}>{children}</span>
+  if (!external) return <Link to={href} className={`hover:underline ${className}`}>{children}</Link>
+  return (
+    <a href={href} target={newTab ? '_blank' : undefined} rel={newTab ? 'noopener noreferrer' : 'noopener'} className={`hover:underline ${className}`}>
+      {children}
+    </a>
+  )
+}
+
+/** Acceso a la búsqueda del sitio (ADR 0030): en el sitio, un enlace a `/buscar`; en el panel, solo se muestra. */
+function SearchLink() {
+  const { isPublic } = useSiteSurface()
+  const icon = <Search className="size-5" aria-hidden />
+  const className = 'inline-flex size-9 items-center justify-center rounded-full text-site-text hover:bg-site-card'
+  if (!isPublic)
+    return (
+      <span title="Buscar (/buscar)" className={className} data-testid="site-search-link">
+        {icon}
+      </span>
+    )
+  return (
+    <Link to="/buscar" aria-label="Buscar" className={className} data-testid="site-search-link">
+      {icon}
+    </Link>
+  )
+}
+
+export function SocialBadges({ settings, onDark = false }: { settings: SiteSettings; onDark?: boolean }) {
+  const links = visibleSocial(settings)
+  if (links.length === 0) return null
+  return (
+    <ul className="flex flex-wrap gap-2" aria-label="Redes sociales" data-testid="site-social">
+      {links.map((r) => (
+        <li key={r.id}>
+          {/* En las previsualizaciones los enlaces no navegan: se muestran con su destino como título. */}
+          <SocialBadge url={r.url} title={`${r.network === 'otra' ? r.label : SOCIAL_NETWORKS[r.network].label}: ${r.url}`} className={`inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-2xs font-bold uppercase ${onDark ? 'bg-site-bg/15 text-site-bg' : 'bg-site-card text-site-text ring-1 ring-site-border'}`}>
+            {r.network === 'otra' ? r.label.slice(0, 3) : SOCIAL_NETWORKS[r.network].short}
+            <span className="sr-only"> {r.network === 'otra' ? r.label : SOCIAL_NETWORKS[r.network].label}</span>
+          </SocialBadge>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function SocialBadge({ url, title, className, children }: { url: string; title: string; className: string; children: ReactNode }) {
+  const link = safeSiteHref(url)
+  if (!link || !link.external) return <span title={title} className={className}>{children}</span>
+  return (
+    <SiteAnchor href={link.href} external newTab title={title} className={className}>
+      {children}
+    </SiteAnchor>
+  )
+}
+
+/** Logotipo (el alternativo en tema oscuro) o, si no hay, el nombre del sitio como marca de texto. */
+export function SiteLogo({ settings, dark = false, className = '' }: { settings: SiteSettings; dark?: boolean; className?: string }) {
+  const src = dark && settings.identity.logoDark ? settings.identity.logoDark : settings.identity.logo
+  if (src) return <MediaImg src={src} alt={settings.identity.name} className={`max-h-12 w-auto object-contain ${className}`} data-testid="site-logo" />
+  return (
+    <span className={`font-site-heading text-3xl font-black tracking-tight text-site-text ${className}`} data-testid="site-wordmark">
+      {settings.identity.name}
+    </span>
+  )
+}
+
+/** Un elemento del menú: en el panel muestra su destino; en el sitio público, navega. */
+function NavLabel({ item }: { item: MenuLinkView }) {
+  return (
+    <SiteAnchor href={item.href} external={item.external} newTab={item.newTab}>
+      {item.label}
+    </SiteAnchor>
+  )
+}
+
+/**
+ * Cabecera del sitio. `menu` es el menú ya resuelto para el tipo de página (Menús, ADR 0022); sin él,
+ * no se muestra navegación. Los submenús se abren al pasar el mouse o al llegar con el teclado.
+ */
+export function SiteHeader({ settings, dark = false, subtitle, menu = [] }: { settings: SiteSettings; dark?: boolean; subtitle?: string; menu?: MenuLinkView[] }) {
+  const h = settings.header
+  return (
+    <header className={`bg-site-header ${h.sticky ? 'sticky top-0 z-10' : ''}`} data-testid="site-header">
+      <div className="relative flex flex-col items-center justify-center gap-1 px-[var(--site-margin)] text-center" style={{ minHeight: 'var(--site-header-height)' }}>
+        <div className="absolute top-1/2 right-[var(--site-margin)] -translate-y-1/2">
+          <SearchLink />
+        </div>
+        {h.showLogo && (
+          <SiteAnchor href="/" external={false} title="Inicio">
+            <SiteLogo settings={settings} dark={dark} />
+          </SiteAnchor>
+        )}
+        {subtitle && <p className="font-site-meta text-[11px] tracking-widest text-site-text-secondary uppercase">{subtitle}</p>}
+      </div>
+      {h.showNav && menu.length > 0 && (
+        <nav aria-label="Navegación del sitio" className="bg-site-nav font-site-nav" data-testid="site-nav">
+          <ul className="flex flex-wrap justify-center gap-x-5 gap-y-1 px-[var(--site-margin)] py-2 text-sm font-semibold text-site-nav-text">
+            {menu.map((m) =>
+              m.children.length === 0 ? (
+                <li key={m.id}>
+                  <NavLabel item={m} />
+                </li>
+              ) : (
+                <li key={m.id} className="group relative" tabIndex={0} aria-haspopup="true" data-testid={`site-nav-parent-${m.id}`}>
+                  <span className="inline-flex items-center gap-1">
+                    <NavLabel item={m} />
+                    <span aria-hidden className="text-[10px] opacity-80">▾</span>
+                  </span>
+                  <ul className="invisible absolute top-full left-1/2 z-20 mt-2 min-w-44 -translate-x-1/2 rounded bg-site-nav py-1 text-left font-medium shadow-lg ring-1 ring-black/10 group-focus-within:visible group-hover:visible">
+                    {m.children.map((c) => (
+                      <li key={c.id} className="px-3 py-1.5 whitespace-nowrap">
+                        <NavLabel item={c} />
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ),
+            )}
+          </ul>
+        </nav>
+      )}
+    </header>
+  )
+}
+
+export function SiteFooter({ settings }: { settings: SiteSettings }) {
+  const f = settings.footer
+  const textLinks = (links: SiteSettings['footer']['legalLinks']) =>
+    links.map((l) => {
+      const link = safeSiteHref(l.url)
+      return (
+        <li key={l.id} title={link ? undefined : l.url}>
+          {link ? (
+            <SiteAnchor href={link.href} external={link.external} newTab={link.external}>
+              {l.label}
+            </SiteAnchor>
+          ) : (
+            l.label
+          )}
+        </li>
+      )
+    })
+  return (
+    <footer className="bg-site-secondary px-[var(--site-margin)] py-6 font-site-meta text-sm text-site-bg" data-testid="site-footer">
+      <div className="grid gap-6" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(10rem, 1fr))` }}>
+        <div className="space-y-2">
+          <p className="font-site-heading text-lg font-bold">{settings.info.publicName || settings.identity.name}</p>
+          {f.institutional && <p className="text-xs leading-relaxed opacity-90">{f.institutional}</p>}
+          {f.showSocial && <SocialBadges settings={settings} onDark />}
+        </div>
+        {f.groups.map((g) => (
+          <div key={g.id}>
+            <p className="mb-1.5 font-semibold">{g.title}</p>
+            <ul className="space-y-1 text-xs opacity-90">{textLinks(g.links)}</ul>
+          </div>
+        ))}
+        {f.contactLinks.length > 0 && (
+          <div>
+            <p className="mb-1.5 font-semibold">Contacto</p>
+            <ul className="space-y-1 text-xs opacity-90">{textLinks(f.contactLinks)}</ul>
+          </div>
+        )}
+      </div>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-site-bg/25 pt-3 text-xs opacity-90">
+        <p data-testid="site-copyright">{copyrightText(settings)}</p>
+        <ul className="flex flex-wrap gap-4">{textLinks(f.legalLinks)}</ul>
+      </div>
+    </footer>
+  )
+}

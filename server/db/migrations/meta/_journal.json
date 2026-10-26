@@ -1,0 +1,55 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1792944882916,
+      "tag": "0000_etapa1_usuarios",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792946094089,
+      "tag": "0001_etapa2_contenidos",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792946978860,
+      "tag": "0002_etapa3_archivos",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792947631323,
+      "tag": "0003_etapa4_documentos",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792974512065,
+      "tag": "0004_colecciones",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793026436024,
+      "tag": "0005_portada",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793030077821,
+      "tag": "0006_vista_previa",
+      "breakpoints": true
+    }
+  ]
+}

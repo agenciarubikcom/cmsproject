@@ -1,0 +1,103 @@
+// Configuración centralizada del menú. Los módulos provienen de la documentación pública
+// del producto de referencia; su existencia y nombres actuales están por validar.
+import {
+  DatabaseBackup,
+  BarChart3,
+  Bell,
+  FileSpreadsheet,
+  FileText,
+  FolderOpen,
+  LayoutDashboard,
+  LayoutTemplate,
+  Menu as MenuIcon,
+  Megaphone,
+  Plug,
+  Puzzle,
+  Rss,
+  Send,
+  Settings,
+  Shapes,
+  ShieldCheck,
+  Tags,
+  Users,
+  Vote,
+  type LucideIcon,
+  PanelsTopLeft,
+} from 'lucide-react'
+
+import type { PermissionId } from '../features/usuarios/types'
+
+export const APP_NAME = 'Redacción CMS'
+export const APP_TAGLINE = 'Prototipo local · datos de demostración'
+
+export interface NavModule {
+  id: string
+  label: string
+  path: string
+  icon: LucideIcon
+  status: 'disponible' | 'pendiente'
+  description: string
+  /** Se muestra a quien tenga alguno de estos permisos (ADR 0017). Sin lista: a todos. */
+  permissions?: PermissionId[]
+}
+
+export interface NavGroup {
+  label: string
+  modules: NavModule[]
+}
+
+const m = (id: string, label: string, icon: LucideIcon, description: string, status: NavModule['status'] = 'pendiente', permissions?: PermissionId[]): NavModule => ({
+  id,
+  label,
+  path: `/${id}`,
+  icon,
+  status,
+  description,
+  ...(permissions ? { permissions } : {}),
+})
+
+export const NAVIGATION: NavGroup[] = [
+  {
+    label: 'Editorial',
+    modules: [
+      m('portada', 'Portada', LayoutDashboard, 'Editor visual de páginas, templates, regiones y objetos.', 'disponible', ['portada.editar', 'portada.estructura']),
+      m('contenidos', 'Contenidos', FileText, 'Listado, alta y edición de noticias con editor enriquecido.', 'disponible', ['contenidos.crear', 'contenidos.editar']),
+      m('tags', 'Tags', Tags, 'Etiquetas para clasificar y relacionar contenidos.', 'disponible', ['taxonomia.gestionar']),
+      m('categorias', 'Categorías', Shapes, 'Secciones y categorías del sitio, con jerarquía y orden.', 'disponible', ['taxonomia.gestionar']),
+      m('archivos', 'Archivos', FolderOpen, 'Biblioteca de imágenes y clips de video, para usar en todo el CMS.', 'disponible', ['archivos.subir', 'archivos.gestionar']),
+    ],
+  },
+  {
+    label: 'Diseño',
+    modules: [
+      m('disenos-notas', 'Diseño de notas', LayoutTemplate, 'Plantillas visuales de la página de una nota: regiones, elementos y estilos.', 'disponible', ['disenos.gestionar']),
+      m('disenos-secciones', 'Diseño de secciones', PanelsTopLeft, 'Plantillas de la página de una sección (categoría): encabezado, noticias de la sección, módulos y banners.', 'disponible', ['disenos.gestionar']),
+      m('menus', 'Menús', MenuIcon, 'Menús del sitio con categorías, páginas y enlaces internos o externos, y cuál usa cada tipo de página.', 'disponible', ['menus.gestionar']),
+      m('modulos', 'Módulos', Puzzle, 'Generador de módulos reutilizables: se definen una vez y se colocan en Portada y en las plantillas de notas.', 'disponible', ['modulos.gestionar']),
+    ],
+  },
+  {
+    label: 'Distribución',
+    modules: [
+      m('rss', 'RSS', Rss, 'Feeds de salida por sección o criterio.'),
+      m('envios', 'Envíos', Send, 'Newsletters y envíos programados.'),
+      m('banners', 'Banners', Megaphone, 'Posiciones publicitarias: imágenes con enlace y código de proveedores.', 'disponible', ['banners.gestionar']),
+      m('encuestas', 'Encuestas', Vote, 'Encuestas embebibles en notas y portada.'),
+      m('integraciones', 'Integraciones', Plug, 'Conexiones con servicios externos.'),
+    ],
+  },
+  {
+    label: 'Administración',
+    modules: [
+      m('usuarios', 'Usuarios', Users, 'Equipo editorial: quién entra, con qué perfil y en qué secciones. También son los autores de las notas.', 'disponible', ['usuarios.gestionar']),
+      m('perfiles', 'Perfiles', ShieldCheck, 'Qué puede hacer cada perfil (permisos por módulo).', 'disponible', ['usuarios.gestionar']),
+      m('spreadsheet', 'Spreadsheet', FileSpreadsheet, 'Planillas de datos reutilizables.'),
+      m('reporte-productividad', 'Reporte de productividad', BarChart3, 'Métricas de producción por autor y sección.'),
+      m('general', 'General', Settings, 'Configuración global del sitio: identidad, tema, tipografías, layout y SEO.', 'disponible', ['general.gestionar']),
+      m('datos', 'Respaldo de datos', DatabaseBackup, 'Qué hay guardado, exportar e importar en JSON y copias de respaldo.', 'disponible', ['datos.gestionar']),
+      m('novedades', 'Novedades', Bell, 'Cambios y anuncios del sistema.'),
+    ],
+  },
+]
+
+export const ALL_MODULES = NAVIGATION.flatMap((g) => g.modules)

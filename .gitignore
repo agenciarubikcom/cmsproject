@@ -1,0 +1,47 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Archivos subidos a la API local (ADR 0023, etapa 3): datos del medio, no del código.
+/storage/
+
+# Respaldos exportados desde el panel (tienen datos del medio y de usuarios).
+/redaccion-cms-*.json
+
+# Copias de la base y los archivos (npm run db:backup): datos del medio.
+/backups/
+
+# Compilación del sitio público.
+dist-site
+
+# Tipos que genera React Router para el sitio (se vuelven a generar al compilar o con npm run typegen:site).
+.react-router/
+
+# Configuración local (datos de conexión, tokens): nunca al repositorio. .env.example sí.
+.env
+.env.*
+!.env.example
+
+# Preferencias locales de Claude Code (permisos de esta máquina).
+.claude/settings.local.json
