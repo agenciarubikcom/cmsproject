@@ -7,6 +7,8 @@ export default [
   index('routes/page.tsx', { id: 'home' }),
   route('robots.txt', 'routes/robots.ts'),
   route('sitemap.xml', 'routes/sitemap.ts'),
+  // Estado para un monitor externo (ADR 0037).
+  route('healthz', 'routes/healthz.ts'),
   route('seccion/:slug', 'routes/section.tsx'),
   // Listados (ADR 0030).
   route('tag/:slug', 'routes/tag.tsx'),

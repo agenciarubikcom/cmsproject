@@ -359,6 +359,13 @@ Posiciones publicitarias reutilizables y un objeto **Banner** que las coloca en 
 - Se rechazan snippets con credenciales aparentes.
 - Los permisos son simulados: el control real necesita backend.
 
+## 52. Monitoreo
+
+- **Monitor externo:** `/healthz` (sitio) y `/api/healthz` (API) responden 503 si la base no responde o el disco está casi lleno. Un monitor como UptimeRobot avisa.
+- **Registro de errores:** guarda los de la API y los del navegador (sitio y panel), agrupados, por 30 días. La API además revisa el disco cada 10 minutos.
+- **Estado del sistema:** pantalla nueva en Administración, con la base, el disco, los archivos, la última copia y los errores.
+- **Detalle:** ADR 0037.
+
 ## 51. Tamaños de las fotos en WebP
 
 - **Lo que baja el lector:** cada foto de la biblioteca se sirve en el tamaño que necesita la pantalla (320 a 1920 px) y en WebP, en lugar del original. Por ejemplo, una foto de 111 KB pasa a 11–61 KB.

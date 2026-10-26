@@ -39,10 +39,19 @@ app.use(compression())
 // (ni en Cloudflare). Sus pedidos a la API (/cms-edit/api/...) pasan tal cual, con la cookie de sesión y
 // el origen (la API controla los dos), sin el prefijo.
 const PANEL = '/cms-edit'
+/**
+ * Dirección del lector para la API: la que pone Cloudflare (CF-Connecting-IP) si está delante, o la de la
+ * conexión. Siempre reemplaza a la X-Forwarded-For que mande el navegador: si no, se podría falsificar
+ * (por ejemplo, para saltarse el límite de intentos de inicio de sesión).
+ */
+const clientIp = (req: { headers: Record<string, string | string[] | undefined>; socket: { remoteAddress?: string } }) => {
+  const cf = req.headers['cf-connecting-ip']
+  return (typeof cf === 'string' && cf) || req.socket.remoteAddress || ''
+}
 const panelDir = resolve('dist')
 const hopByHop = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'proxy-connection', 'te', 'trailer'])
 app.use(`${PANEL}/api`, (req, res) => {
-  const headers = Object.fromEntries(Object.entries(req.headers).filter(([k]) => !hopByHop.has(k) && k !== 'host'))
+  const headers = { ...Object.fromEntries(Object.entries(req.headers).filter(([k]) => !hopByHop.has(k) && k !== 'host' && k !== 'x-forwarded-for')), 'x-forwarded-for': clientIp(req) }
   const upstream = request({ hostname: api.hostname, port: api.port, path: req.originalUrl.slice(PANEL.length), method: req.method, headers }, (r) => {
     res.status(r.statusCode ?? 502)
     for (const [k, v] of Object.entries(r.headers)) if (v !== undefined && !hopByHop.has(k)) res.setHeader(k, v)
@@ -71,14 +80,21 @@ if (existsSync(join(panelDir, 'index.html'))) {
 app.use('/assets', express.static(join(dist, 'client', 'assets'), { immutable: true, maxAge: '1y' }))
 app.use(express.static(join(dist, 'client'), { maxAge: '1h' }))
 
+/** Lo único que el navegador puede mandar (POST) a la API pública: errores (ADR 0037) y visitas (ADR 0038). */
+const PUBLIC_POSTS = new Set(['/api/public/client-error', '/api/public/hit'])
+
 app.use('/api', (req, res) => {
-  if (!req.originalUrl.startsWith('/api/public/') || (req.method !== 'GET' && req.method !== 'HEAD')) {
+  const post = req.method === 'POST' && PUBLIC_POSTS.has(req.originalUrl.split('?')[0])
+  if (!req.originalUrl.startsWith('/api/public/') || (req.method !== 'GET' && req.method !== 'HEAD' && !post)) {
     res.status(404).json({ error: 'No encontrado.' })
     return
   }
-  // Sin cookies ni encabezados del navegador: la API pública no los necesita.
+  // Sin cookies: la API pública no las necesita. De lo que manda el navegador pasan solo el tipo de
+  // contenido, el origen (la API lo controla), el navegador (para descartar robots) y quién lo pidió.
+  const pass = (k: string) => (typeof req.headers[k] === 'string' ? { [k]: req.headers[k] as string } : {})
+  const headers = { accept: req.headers.accept ?? '*/*', ...(post ? { ...pass('content-type'), ...pass('content-length'), ...pass('origin'), ...pass('user-agent'), 'x-forwarded-for': clientIp(req) } : {}) }
   const upstream = request(
-    { hostname: api.hostname, port: api.port, path: req.originalUrl, method: req.method, headers: { accept: req.headers.accept ?? '*/*' } },
+    { hostname: api.hostname, port: api.port, path: req.originalUrl, method: req.method, headers },
     (r) => {
       res.status(r.statusCode ?? 502)
       for (const [k, v] of Object.entries(r.headers)) if (v !== undefined && k !== 'connection' && k !== 'transfer-encoding') res.setHeader(k, v)
@@ -89,7 +105,8 @@ app.use('/api', (req, res) => {
     if (!res.headersSent) res.status(502).json({ error: 'La API no responde.' })
     else res.end()
   })
-  upstream.end()
+  if (post) req.pipe(upstream)
+  else upstream.end()
 })
 
 // Páginas (y sus datos al navegar, `.data`): caché compartida para Cloudflare, según el resultado (ADR 0029).

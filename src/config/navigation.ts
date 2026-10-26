@@ -1,6 +1,7 @@
 // Configuración centralizada del menú. Los módulos provienen de la documentación pública
 // del producto de referencia; su existencia y nombres actuales están por validar.
 import {
+  Activity,
   DatabaseBackup,
   BarChart3,
   Bell,
@@ -95,6 +96,7 @@ export const NAVIGATION: NavGroup[] = [
       m('reporte-productividad', 'Reporte de productividad', BarChart3, 'Métricas de producción por autor y sección.'),
       m('general', 'General', Settings, 'Configuración global del sitio: identidad, tema, tipografías, layout y SEO.', 'disponible', ['general.gestionar']),
       m('datos', 'Respaldo de datos', DatabaseBackup, 'Qué hay guardado, exportar e importar en JSON y copias de respaldo.', 'disponible', ['datos.gestionar']),
+      m('sistema', 'Estado del sistema', Activity, 'Base de datos, disco, copias de seguridad y registro de errores.', 'disponible', ['sistema.ver']),
       m('novedades', 'Novedades', Bell, 'Cambios y anuncios del sistema.'),
     ],
   },

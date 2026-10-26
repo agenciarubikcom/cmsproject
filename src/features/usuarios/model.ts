@@ -53,6 +53,8 @@ export const PERMISSION_GROUPS: { module: string; permissions: PermissionDef[] }
       { id: 'general.gestionar', label: 'General', help: 'Configuración del sitio.' },
       { id: 'datos.gestionar', label: 'Respaldo de datos', help: 'Exportar, importar y recuperar.' },
       { id: 'usuarios.gestionar', label: 'Usuarios y perfiles', help: '' },
+      { id: 'sistema.ver', label: 'Estado del sistema', help: 'Base de datos, disco, copias y registro de errores.' },
+      { id: 'metricas.ver', label: 'Métricas', help: 'Visitas del sitio y de cada nota.' },
     ],
   },
 ]
@@ -67,7 +69,7 @@ export const ROLES: Record<RoleId, { label: string; description: string; default
   editor: {
     label: 'Editor',
     description: 'Edita y publica notas de todos, arma portadas y gestiona banners.',
-    defaults: ['contenidos.crear', 'contenidos.editar', 'contenidos.publicar', 'contenidos.eliminar', 'portada.editar', 'archivos.subir', 'archivos.gestionar', 'banners.gestionar', 'taxonomia.gestionar'],
+    defaults: ['contenidos.crear', 'contenidos.editar', 'contenidos.publicar', 'contenidos.eliminar', 'portada.editar', 'archivos.subir', 'archivos.gestionar', 'banners.gestionar', 'taxonomia.gestionar', 'metricas.ver'],
   },
   redactor: { label: 'Redactor', description: 'Escribe sus notas y las envía a revisión; sube archivos.', defaults: ['contenidos.crear', 'archivos.subir'] },
   colaborador: { label: 'Colaborador', description: 'Escribe sus notas y las envía a revisión.', defaults: ['contenidos.crear'] },

@@ -4,13 +4,17 @@ import { App } from './app/App'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/schibsted-grotesk'
 import './index.css'
-import { STORAGE_MODE } from './lib/api'
+import { apiUrl, STORAGE_MODE } from './lib/api'
+import { installErrorReporter } from './lib/errorReporter'
 import { startRemoteDocuments } from './lib/remoteDocuments'
 import { runStartupMigrations } from './features/taxonomy/migration'
 import { runUsersStartupMigration } from './features/usuarios/migration'
 import { runWidgetsStartupMigration } from './features/reutilizables/migration'
 
 const root = createRoot(document.getElementById('root')!)
+
+// Errores del navegador al registro de Estado del sistema (ADR 0037), con la API.
+if (STORAGE_MODE === 'api') installErrorReporter('panel', apiUrl('/api/public/client-error'))
 
 async function start() {
   if (STORAGE_MODE === 'api') {

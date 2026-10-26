@@ -250,7 +250,7 @@ function common(item: { id: string; name: string; slug: string; description: str
 }
 
 /** Direcciones que usa el sitio público (ADR 0026): una categoría no puede tener ese slug. */
-export const RESERVED_CATEGORY_SLUGS = ['seccion', 'nota', 'api', 'assets', 'tag', 'autor', 'buscar', 'vista-previa', 'cms-edit'] as const
+export const RESERVED_CATEGORY_SLUGS = ['seccion', 'nota', 'api', 'assets', 'tag', 'autor', 'buscar', 'vista-previa', 'cms-edit', 'healthz'] as const
 
 export function validateCategory(c: Category, all: Category[]): TaxonomyErrors {
   const e = common(c, all, 'categoría')

@@ -22,6 +22,8 @@ export type PermissionId =
   | 'general.gestionar'
   | 'datos.gestionar'
   | 'usuarios.gestionar'
+  | 'sistema.ver'
+  | 'metricas.ver'
 
 /** Perfiles fijos (los previstos en domain/index.ts). Sus permisos se pueden ajustar, salvo Propietario. */
 export type RoleId = 'propietario' | 'administrador' | 'editor' | 'redactor' | 'colaborador'

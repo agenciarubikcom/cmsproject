@@ -12,6 +12,8 @@ export const config = {
   databaseUrl: process.env.DATABASE_URL ?? '',
   /** Carpeta de los archivos de la biblioteca (etapa 3): storage/media/<medio>/<id>. */
   mediaDir: resolve(process.cwd(), process.env.MEDIA_DIR ?? 'storage/media'),
+  /** Carpeta de las copias de `db:backup` (ADR 0024), para mostrar la última en Estado del sistema. */
+  backupDir: resolve(process.cwd(), process.env.BACKUP_DIR ?? 'backups'),
   /** Duración de una sesión: 12 horas, como en el prototipo (ADR 0018). */
   sessionHours: 12,
   /** Sin HTTPS en local: la cookie no puede ser `Secure`. Si alguna vez se publica, va en true. */

@@ -17,6 +17,8 @@ import { registerMediaRoutes } from './media/routes'
 import { registerDocumentRoutes } from './documents/routes'
 import { registerPublicRoutes } from './public/routes'
 import { registerPreviewRoutes } from './preview/routes'
+import { recordError } from './system/monitor'
+import { registerSystemRoutes } from './system/routes'
 import { MediaFiles } from './media/repo'
 
 interface Session {
@@ -30,8 +32,10 @@ interface Session {
 const LOGIN_FAIL = 'Mail o contraseña incorrectos.'
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
-export function buildApp(db: Db, opts: { logger?: boolean; mediaDir?: string } = {}) {
-  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1_048_576 })
+export function buildApp(db: Db, opts: { logger?: boolean; mediaDir?: string; backupDir?: string } = {}) {
+  // La dirección del lector la manda el servidor del sitio (X-Forwarded-For, que siempre reemplaza): solo
+  // se le cree si el pedido viene de esta misma máquina (ADR 0037).
+  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1_048_576, trustProxy: ['127.0.0.1', '::1'] })
   const limiter = new LoginLimiter()
   const tenant = repo.defaultTenant()
   let tenantReady: Promise<void> | null = null
@@ -281,12 +285,17 @@ export function buildApp(db: Db, opts: { logger?: boolean; mediaDir?: string } =
   registerPublicRoutes(app, db, mediaFiles)
   // --- Vista previa de notas sin publicar, con enlace (ADR 0031) ---
   registerPreviewRoutes(app, db, requireSession)
+  // --- Monitoreo: estado, registro de errores y errores del navegador (ADR 0037) ---
+  registerSystemRoutes(app, db, requireSession, { mediaDir: opts.mediaDir ?? config.mediaDir, backupDir: opts.backupDir ?? config.backupDir })
 
-  app.setErrorHandler((err, _req, reply) => {
+  app.setErrorHandler((err, req, reply) => {
     app.log.error(err)
     // Sin detalles internos (podrían incluir datos de la base).
     const code = (err as { statusCode?: number }).statusCode
     const client = typeof code === 'number' && code >= 400 && code < 500
+    // Los errores del servidor quedan en el registro (Estado del sistema), con la ruta y no la dirección
+    // exacta (que puede llevar ids).
+    if (!client) void recordError(db, { source: 'api', message: err instanceof Error ? err.message : String(err), detail: err instanceof Error ? (err.stack ?? '') : '', path: `${req.method} ${req.routeOptions?.url ?? req.url}` })
     void reply.code(client ? code : 500).send({ error: client ? 'Pedido inválido.' : 'Error del servidor.' })
   })
 

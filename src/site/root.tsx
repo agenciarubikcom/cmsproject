@@ -3,13 +3,14 @@
 // Se dibuja en el servidor y se hidrata en el navegador con los mismos datos.
 import '@fontsource-variable/inter'
 import '@fontsource-variable/schibsted-grotesk'
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteError, useRouteLoaderData, type LinksFunction, type MetaFunction, type ShouldRevalidateFunction } from 'react-router'
 import appCss from '../index.css?url'
 import { SiteSurfaceContext } from '../features/general/site/surface'
 import { activeExternalFonts, buildThemeCss } from '../features/general/theme'
 import { responsiveCss } from '../features/general/site/responsive'
 import type { SiteSettings } from '../features/general/types'
+import { installErrorReporter } from '../lib/errorReporter'
 import type { PublicSiteData } from '../lib/publicSite'
 import { SiteProviders } from './SiteProviders'
 import { ConsentBar } from './Consent'
@@ -81,6 +82,8 @@ function Surface({ children }: { children: ReactNode }) {
 
 export default function App() {
   const data = useRouteLoaderData<RootData>('root')!
+  // Errores del navegador al registro de Estado del sistema (ADR 0037).
+  useEffect(() => installErrorReporter('sitio', '/api/public/client-error'), [])
   return (
     <SiteProviders site={data.site}>
       <Surface>

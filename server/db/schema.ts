@@ -2,7 +2,7 @@
 // sesión. Etapa 1: medios, usuarios, perfiles, revisión de duplicados, contraseñas y sesiones.
 // Etapa 2: categorías, tags, notas y sus tags. Etapa 3: archivos. Etapa 4: documentos.
 import { sql } from 'drizzle-orm'
-import { boolean, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { boolean, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' })
 
@@ -349,4 +349,22 @@ export const previewLinks = pgTable(
     revokedAt: ts('revoked_at'),
   },
   (t) => [foreignKey({ columns: [t.tenantId, t.noteId], foreignColumns: [notes.tenantId, notes.id] }).onDelete('cascade'), index('preview_links_note_idx').on(t.tenantId, t.noteId)],
+)
+
+// Registro de errores (ADR 0037): de la API, del navegador (sitio y panel) y avisos del sistema (disco).
+// El mismo error en la misma dirección suma `count` durante una hora en lugar de repetirse; se guardan
+// 30 días. Es de toda la instalación (no de un medio).
+export const errorEvents = pgTable(
+  'error_events',
+  {
+    id: serial('id').primaryKey(),
+    source: text('source').notNull(),
+    message: text('message').notNull(),
+    detail: text('detail').notNull().default(''),
+    path: text('path').notNull().default(''),
+    count: integer('count').notNull().default(1),
+    firstAt: ts('first_at').notNull().defaultNow(),
+    lastAt: ts('last_at').notNull().defaultNow(),
+  },
+  (t) => [index('error_events_last_idx').on(t.lastAt)],
 )

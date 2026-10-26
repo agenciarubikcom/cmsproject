@@ -90,6 +90,7 @@ export const routes: RouteObject[] = [
       { element: <RequireAccess any={['general.gestionar']} />, children: [{ path: 'general', lazy: generalPage }] },
       // Respaldo de datos: exportar, importar y copias de respaldo (ADR 0011).
       { element: <RequireAccess any={['datos.gestionar']} />, children: [{ path: 'datos', lazy: async () => ({ Component: (await import('../features/datos/DatosPage')).DatosPage }) }] },
+      { element: <RequireAccess any={['sistema.ver']} />, children: [{ path: 'sistema', lazy: async () => ({ Component: (await import('../features/sistema/SystemStatusPage')).SystemStatusPage }) }] },
       { element: <RequireAccess any={['general.gestionar']} />, children: [{ path: 'general/:seccion', lazy: generalPage }] },
       // Mis datos y contraseña (ADR 0018): para cualquier sesión.
       { path: 'mi-cuenta', lazy: async () => ({ Component: (await import('../features/usuarios/MisDatosPage')).MisDatosPage }) },
