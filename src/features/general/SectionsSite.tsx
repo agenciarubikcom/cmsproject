@@ -54,8 +54,8 @@ export function IdentitySection() {
             </div>
           </FormCard>
           <FormCard title="Logotipos y favicon" description="Subí un archivo o usá una URL https. Se valida el tipo y el tamaño.">
-            <ImageSourceField path="identity.logo" label="Logotipo principal" kind="logo" previewClass="max-h-14" />
-            <ImageSourceField path="identity.logoDark" label="Logotipo para fondos oscuros" kind="logo" previewClass="max-h-14" hint="Se usa con el tema oscuro. Si falta, se usa el principal." />
+            <ImageSourceField path="identity.logo" label="Logotipo principal" kind="logo" previewClass="h-14" />
+            <ImageSourceField path="identity.logoDark" label="Logotipo para fondos oscuros" kind="logo" previewClass="h-14" hint="Se usa con el tema oscuro. Si falta, se usa el principal." />
             <ImageSourceField path="identity.favicon" label="Favicon" kind="favicon" previewClass="size-8" />
           </FormCard>
         </>

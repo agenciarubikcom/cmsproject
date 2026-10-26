@@ -85,6 +85,10 @@ export interface LinkGroup {
 export interface SiteHeader {
   showLogo: boolean
   height: number
+  /** Alto del logotipo en la cabecera (px). Su ancho sale de sus proporciones. */
+  logoHeight: number
+  /** Ancho máximo del logotipo (px): uno muy ancho se achica para no pasarlo. */
+  logoMaxWidth: number
   background: string
   navBackground: string
   navText: string

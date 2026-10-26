@@ -122,6 +122,8 @@ export function validateSettings(s: SiteSettings): SettingsErrors {
 
   // Cabecera
   range(e, 'header.height', s.header.height, 40, 160, ' px')
+  range(e, 'header.logoHeight', s.header.logoHeight, 16, 160, ' px')
+  range(e, 'header.logoMaxWidth', s.header.logoMaxWidth, 40, 1200, ' px')
   for (const key of ['background', 'navBackground', 'navText'] as const) if (!HEX.test(s.header[key])) e[`header.${key}`] = 'Color HEX de 6 dígitos (#rrggbb).'
   links(e, 'header.menu', s.header.menu)
   if (s.header.menu.length > 12) e['header.menu'] = 'Hasta 12 elementos de menú.'

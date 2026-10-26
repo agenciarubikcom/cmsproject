@@ -106,7 +106,19 @@ function SocialBadge({ url, title, className, children }: { url: string; title: 
 /** Logotipo (el alternativo en tema oscuro) o, si no hay, el nombre del sitio como marca de texto. */
 export function SiteLogo({ settings, dark = false, className = '' }: { settings: SiteSettings; dark?: boolean; className?: string }) {
   const src = dark && settings.identity.logoDark ? settings.identity.logoDark : settings.identity.logo
-  if (src) return <MediaImg src={src} alt={settings.identity.name} className={`max-h-12 w-auto object-contain ${className}`} data-testid="site-logo" />
+  // Alto fijo y ancho según sus proporciones (General › Cabecera): un SVG sin `width`/`height` (solo
+  // `viewBox`) no tiene medidas propias y, con alto máximo y ancho automático, quedaba con ancho 0. Nunca
+  // más ancho que el máximo ni que lo disponible.
+  if (src)
+    return (
+      <MediaImg
+        src={src}
+        alt={settings.identity.name}
+        className={`w-auto object-contain ${className}`}
+        style={{ height: settings.header.logoHeight, maxWidth: `min(${settings.header.logoMaxWidth}px, 100%)` }}
+        data-testid="site-logo"
+      />
+    )
   return (
     <span className={`font-site-heading text-3xl font-black tracking-tight text-site-text ${className}`} data-testid="site-wordmark">
       {settings.identity.name}

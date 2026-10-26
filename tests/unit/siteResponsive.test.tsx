@@ -74,3 +74,17 @@ describe('cabecera del sitio en las plantillas', () => {
     expect(normalizeConfig('cabecera-sitio', { showSection: 'si' })).toEqual({ showSection: false })
   })
 })
+
+describe('logotipo de la cabecera', () => {
+  it('alto y ancho máximo en General: la configuración guardada antes recibe los de siempre', async () => {
+    const { normalizeSettings } = await import('../../src/features/general/storage')
+    const { validateSettings } = await import('../../src/features/general/validation')
+    const old = createDefaultSettings() as unknown as { header: Record<string, unknown> }
+    delete old.header.logoHeight
+    delete old.header.logoMaxWidth
+    const s = normalizeSettings(old)
+    expect([s.header.logoHeight, s.header.logoMaxWidth]).toEqual([48, 320])
+    expect(validateSettings({ ...s, header: { ...s.header, logoMaxWidth: 5000 } })['header.logoMaxWidth']).toBeTruthy()
+    expect(validateSettings(s)['header.logoHeight']).toBeUndefined()
+  })
+})

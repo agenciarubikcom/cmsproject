@@ -35,7 +35,11 @@ export function HeaderSection() {
               <ToggleField path="header.showNav" label="Mostrar la navegación" />
               <ToggleField path="header.sticky" label="Cabecera fija al desplazar" />
             </div>
-            <NumberField path="header.height" label="Altura de la cabecera" min={40} max={160} unit="px" />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <NumberField path="header.height" label="Altura de la cabecera" min={40} max={160} unit="px" />
+              <NumberField path="header.logoHeight" label="Alto del logotipo" min={16} max={160} unit="px" />
+              <NumberField path="header.logoMaxWidth" label="Ancho máximo del logotipo" min={40} max={1200} unit="px" />
+            </div>
             <div className="grid gap-4 sm:grid-cols-3">
               <ColorField path="header.background" label="Fondo de la cabecera" />
               <ColorField path="header.navBackground" label="Fondo de la navegación" />

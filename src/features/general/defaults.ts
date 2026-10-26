@@ -145,6 +145,8 @@ export function createDefaultSettings(): SiteSettings {
     header: {
       showLogo: true,
       height: 72,
+      logoHeight: 48,
+      logoMaxWidth: 320,
       background: '#ffffff',
       navBackground: '#1e293b',
       navText: '#ffffff',
