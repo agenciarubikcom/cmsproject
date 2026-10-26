@@ -90,13 +90,14 @@ export function registerMediaRoutes(app: FastifyInstance, db: Db, requireSession
       const id = idOf(req.params)
       const info = await repo.fileInfo(db, s.tenantId, id)
       if (!info) return reply.code(404).send({ error: 'El archivo no está en la biblioteca.' })
-      const buf = await files.read(s.tenantId, id).catch(() => null)
-      if (!buf) return reply.code(404).send({ error: 'El archivo no está en el disco.' })
-      reply.header('Content-Type', info.mime)
+      // Con ?w=, la versión de ese ancho en WebP (ADR 0036).
+      const file = await files.serve(s.tenantId, id, info, (req.query as { w?: unknown } | null)?.w).catch(() => null)
+      if (!file) return reply.code(404).send({ error: 'El archivo no está en el disco.' })
+      reply.header('Content-Type', file.mime)
       reply.header('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; media-src 'self'; sandbox")
       reply.header('Cross-Origin-Resource-Policy', 'same-origin')
       reply.header('Cache-Control', 'private, max-age=31536000, immutable')
-      return reply.send(buf)
+      return reply.send(file.buf)
     } catch (err) {
       return fail(reply, err)
     }

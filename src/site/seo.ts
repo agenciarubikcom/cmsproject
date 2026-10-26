@@ -37,7 +37,8 @@ export function shareImage(src: string, base: string, media: readonly Pick<Media
   const v = src.trim()
   if (isMediaRef(v)) {
     const id = mediaIdOf(v)
-    return id && media.some((a) => a.id === id) ? absoluteUrl(base, `/api/public/media/${encodeURIComponent(id)}/file`) : null
+    // La versión de 1280 px (ADR 0036): las redes la muestran a ese tamaño y pesa mucho menos que el original.
+    return id && media.some((a) => a.id === id) ? absoluteUrl(base, `/api/public/media/${encodeURIComponent(id)}/file?w=1280`) : null
   }
   return /^https:\/\//i.test(v) ? v : null
 }

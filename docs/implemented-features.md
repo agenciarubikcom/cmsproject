@@ -359,6 +359,12 @@ Posiciones publicitarias reutilizables y un objeto **Banner** que las coloca en 
 - Se rechazan snippets con credenciales aparentes.
 - Los permisos son simulados: el control real necesita backend.
 
+## 51. Tamaños de las fotos en WebP
+
+- **Lo que baja el lector:** cada foto de la biblioteca se sirve en el tamaño que necesita la pantalla (320 a 1920 px) y en WebP, en lugar del original. Por ejemplo, una foto de 111 KB pasa a 11–61 KB.
+- **Imagen principal:** la de la nota se pide con prioridad, y las demás se cargan diferidas.
+- **Detalle:** ADR 0036.
+
 ## 50. Tags y autores con plantilla; fondos a todo el ancho en columnas angostas
 
 - **Tags y autores:** `/tag/…` y `/autor/…` se dibujan con una plantilla de Diseño de secciones (cabecera, encabezado, listado, módulos, banners y pie). En Diseño de secciones se elige cuál usa cada uno; si no, la predeterminada de secciones.

@@ -10,6 +10,8 @@ import type { SyncChanges } from '../../src/lib/sync'
 import type { Db } from '../db/client'
 import { media, mediaFiles, moduleState } from '../db/schema'
 import { ConflictError } from '../content/repo'
+import { RESIZABLE_FORMATS, variantWidth } from '../../src/lib/imageSizes'
+import { MediaVariants } from './variants'
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
@@ -17,8 +19,11 @@ export const MEDIA_ID = /^[\w-]{1,80}$/
 
 export class MediaFiles {
   private dir: string
+  /** Versiones más chicas de las fotos, en WebP (ADR 0036). */
+  readonly variants: MediaVariants
   constructor(dir: string) {
     this.dir = dir
+    this.variants = new MediaVariants(dir)
   }
 
   private path(tenantId: string, id: string) {
@@ -41,6 +46,17 @@ export class MediaFiles {
 
   async remove(tenantId: string, id: string) {
     await rm(this.path(tenantId, id), { force: true })
+    await this.variants.remove(tenantId, id)
+  }
+
+  /**
+   * El contenido para servir: con `width` y una foto, su versión de ese ancho en WebP (ADR 0036); si no,
+   * el original. Devuelve el tipo del contenido que se manda.
+   */
+  async serve(tenantId: string, id: string, info: { format: string; mime: string }, width: unknown): Promise<{ buf: Buffer; mime: string }> {
+    const w = RESIZABLE_FORMATS.has(info.format) ? variantWidth(width) : null
+    if (w === null) return { buf: await this.read(tenantId, id), mime: info.mime }
+    return { buf: await this.variants.get(tenantId, id, w, () => this.read(tenantId, id)), mime: 'image/webp' }
   }
 }
 

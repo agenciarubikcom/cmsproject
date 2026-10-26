@@ -87,14 +87,15 @@ export function registerPublicRoutes(app: FastifyInstance, db: Db, files: mediaR
     // Solo archivos con datos en la biblioteca (no subidas a medias).
     if (!(await mediaRepo.hasAsset(db, tenant.id, id))) return reply.code(404).send({ error: 'No existe.' })
     const info = await mediaRepo.fileInfo(db, tenant.id, id)
-    const buf = info ? await files.read(tenant.id, id).catch(() => null) : null
-    if (!info || !buf) return reply.code(404).send({ error: 'No existe.' })
-    reply.header('Content-Type', info.mime)
+    // Con ?w=, la versión de ese ancho en WebP (ADR 0036): el sitio pide la que necesita cada pantalla.
+    const file = info ? await files.serve(tenant.id, id, info, (req.query as { w?: unknown } | null)?.w).catch(() => null) : null
+    if (!info || !file) return reply.code(404).send({ error: 'No existe.' })
+    reply.header('Content-Type', file.mime)
     reply.header('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; media-src 'self'; sandbox")
     // El contenido de un id no cambia nunca (ADR 0023): un día en el navegador. Si se borra, la caché de
     // Cloudflare se vacía con el cambio de versión (ADR 0029).
     reply.header('Cache-Control', 'public, max-age=86400')
-    return reply.send(buf)
+    return reply.send(file.buf)
   })
 }
 

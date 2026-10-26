@@ -30,7 +30,7 @@ describe('metadatos del sitio', () => {
 
   it('imagen para compartir: biblioteca o https; nunca data URI', () => {
     const media = [{ id: 'med-1' }]
-    expect(shareImage('media:med-1', 'https://d.example', media)).toBe('https://d.example/api/public/media/med-1/file')
+    expect(shareImage('media:med-1', 'https://d.example', media)).toBe('https://d.example/api/public/media/med-1/file?w=1280')
     expect(shareImage('media:no-esta', 'https://d.example', media)).toBeNull()
     expect(shareImage('https://cdn.example/a.jpg', 'https://d.example')).toBe('https://cdn.example/a.jpg')
     expect(shareImage('data:image/png;base64,AAAA', 'https://d.example')).toBeNull()
@@ -45,7 +45,7 @@ describe('metadatos del sitio', () => {
     expect(meta[0]).toEqual({ title: settings().seo.titleTemplate.replace('%sitio', settings().seo.shareSiteName || 'Diario').replace('%s', note.seo.title || note.title) })
     expect(meta.find((m) => (m as Record<string, unknown>).rel === 'canonical')).toEqual({ tagName: 'link', rel: 'canonical', href: `https://diario.example/${category.slug}/${note.slug}` })
     expect(find('og:type')?.content).toBe('article')
-    expect(find('og:image')?.content).toBe('https://diario.example/api/public/media/med-1/file')
+    expect(find('og:image')?.content).toBe('https://diario.example/api/public/media/med-1/file?w=1280')
     expect(find('twitter:card')?.content).toBe('summary_large_image')
     expect(find('author')?.content).toBe('Ana Pérez')
     const ld = (meta.find((m) => 'script:ld+json' in m) as { 'script:ld+json': Record<string, unknown> })['script:ld+json']

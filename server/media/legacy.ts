@@ -2,6 +2,7 @@
 // contenido se verifica como una subida (inspectUpload), queda en disco y en la base, y la nota guarda
 // solo `media:<id>`. Así no viaja dentro de cada nota (sitio, hidratación, panel) y se guarda en caché.
 import { createHash } from 'node:crypto'
+import sharp from 'sharp'
 import { and, eq, sql } from 'drizzle-orm'
 import { normalizeAsset } from '../../src/features/archivos/model'
 import type { MediaAsset } from '../../src/features/archivos/types'
@@ -70,7 +71,9 @@ export async function moveLegacyImages(db: Db, files: MediaFiles, tenantId: stri
         const reused = Boolean(id)
         if (!id) {
           id = uid('med')
-          const asset = normalizeAsset({ id, format: check.format, name: note.title.slice(0, 120), alt: f.alt(note), credit: f.credit(note), tags: [], createdAt: now, updatedAt: now }, now) as MediaAsset
+          // Medidas de la foto (para que el sitio ofrezca sus tamaños, ADR 0036); un SVG puede no tenerlas.
+          const size = await sharp(buf).metadata().then((m) => ({ width: m.width ?? 0, height: m.height ?? 0 }), () => ({ width: 0, height: 0 }))
+          const asset = normalizeAsset({ id, format: check.format, name: note.title.slice(0, 120), alt: f.alt(note), credit: f.credit(note), tags: [], createdAt: now, updatedAt: now, ...size }, now) as MediaAsset
           const stored: MediaAsset = { ...asset, mime: check.mime, bytes: check.bytes, sha256 }
           if (!opts.dryRun) {
             await files.write(tenantId, id, buf)

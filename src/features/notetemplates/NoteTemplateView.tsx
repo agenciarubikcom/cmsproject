@@ -196,7 +196,8 @@ function ElementContent({ el, note, section, notes, settings, mode, bp, span, sp
       const narrow = c.imageWidth === 'lectura'
       return (
         <figure style={narrow ? { maxWidth: 'var(--nt-reading)', ...ALIGN_MARGIN[el.style.align ?? 'left'] } : undefined}>
-          <MediaImg src={note.image} alt={note.imageAlt} className="w-full object-cover" style={{ aspectRatio: ratio, borderRadius: el.style.radius !== undefined ? `${el.style.radius}px` : '4px' }} />
+          {/* La principal de la nota suele ser lo primero que se ve: se pide enseguida y con prioridad (ADR 0036). */}
+          <MediaImg src={note.image} alt={note.imageAlt} loading="eager" fetchPriority="high" sizes="(max-width: 1440px) 100vw, 1440px" className="w-full object-cover" style={{ aspectRatio: ratio, borderRadius: el.style.radius !== undefined ? `${el.style.radius}px` : '4px' }} />
           {((c.showCaption && note.imageAlt) || (c.showCredit && note.imageCredit)) && (
             <figcaption className="mt-1.5 font-site-meta text-xs text-site-text-secondary">
               {c.showCaption && note.imageAlt}
