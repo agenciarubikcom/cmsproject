@@ -7,7 +7,11 @@ import { reactRouter } from '@react-router/dev/vite'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
-const api = { '/api': { target: 'http://127.0.0.1:3001', changeOrigin: false } }
+const api = {
+  '/api': { target: 'http://127.0.0.1:3001', changeOrigin: false },
+  // El panel en /cms-edit del sitio, como en producción (ADR 0033): lo sirve su servidor de desarrollo.
+  '/cms-edit': { target: 'http://localhost:5173', changeOrigin: false, ws: true },
+}
 
 export default defineConfig({
   plugins: [tailwindcss(), reactRouter()],

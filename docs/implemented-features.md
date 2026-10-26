@@ -359,6 +359,14 @@ Posiciones publicitarias reutilizables y un objeto **Banner** que las coloca en 
 - Se rechazan snippets con credenciales aparentes.
 - Los permisos son simulados: el control real necesita backend.
 
+## 46. El panel en `/cms-edit`
+
+- **Dónde:** el administrador vive en `/cms-edit` del mismo dominio del sitio. En local, http://localhost:5173/cms-edit/ o, desde el sitio, http://localhost:5175/cms-edit/.
+- **En producción:** el servidor del sitio sirve el panel compilado y le reenvía sus pedidos a la API.
+- **Sesión:** la cookie vale solo para `/cms-edit`.
+- **Fuera de buscadores y cachés:** el panel nunca se indexa ni se guarda en caché.
+- **Detalle:** ADR 0033.
+
 ## 45. Búsqueda interna y buscador en los menús
 
 - **Contenidos:** busca en el título, la volanta, la bajada, el cuerpo y el SEO, en todos los estados. Con la API usa la búsqueda de texto de PostgreSQL en español, por relevancia («cruceros» encuentra «crucero»).

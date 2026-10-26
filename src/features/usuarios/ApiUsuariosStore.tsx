@@ -3,7 +3,7 @@
 // La sesión es una cookie HttpOnly del servidor; acá no se guarda ninguna credencial ni contraseña.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useToast } from '../../components/ui/toastContext'
-import { api, ApiUnavailableError, type ApiResult } from '../../lib/api'
+import { api, ApiUnavailableError, type ApiResult, PANEL_BASE } from '../../lib/api'
 import { readUiPref, writeUiPref } from '../../lib/localStore'
 import { useTaxonomy } from '../taxonomy/taxonomyStoreContext'
 import { accessFor, can as accessCan } from './access'
@@ -190,7 +190,7 @@ function LoadedApiUsuarios({ initial, children }: { initial: { auth: AuthSnapsho
     writeUiPref(VIEW_AS_PREF, null)
     setViewAsId(null)
     // Se recarga: no queda en memoria nada de lo que se leyó con la sesión (notas, categorías…).
-    void call('POST', '/api/auth/logout').then(() => window.location.assign('/login'))
+    void call('POST', '/api/auth/logout').then(() => window.location.assign(`${PANEL_BASE}/login`))
   }, [call])
 
   const changePassword = useCallback<AuthState['changePassword']>(

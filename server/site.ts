@@ -1,7 +1,7 @@
 // Sitio público compilado, como en producción (ADR 0026): `npm run build` y después `npm run start:site`.
 // Hace lo mismo que `react-router-serve` (archivos con caché larga, compresión y SSR) y además reenvía a
 // la API solo lo público (GET/HEAD de /api/public/*: imágenes de la biblioteca), igual que el proxy de
-// desarrollo. El resto de la API (panel, sesiones) no se expone desde el sitio.
+// desarrollo. El panel vive en /cms-edit (ADR 0033): lo sirve compilado y le reenvía sus pedidos a la API.
 // Escucha en 127.0.0.1:5175 (SITE_HOST y PORT para cambiarlo); la API, en API_URL. Caché de las páginas
 // para Cloudflare: SITE_EDGE_SECONDS (ADR 0029).
 import { existsSync } from 'node:fs'
@@ -33,6 +33,40 @@ const build = (await import(pathToFileURL(serverBuild).href)) as ServerBuild
 const app = express()
 app.disable('x-powered-by')
 app.use(compression())
+
+// --- Panel (ADR 0033): /cms-edit, en el mismo dominio del sitio ---
+// Lo compilado del panel (`dist/`): sus archivos con huella, con caché larga; la página, nunca en caché
+// (ni en Cloudflare). Sus pedidos a la API (/cms-edit/api/...) pasan tal cual, con la cookie de sesión y
+// el origen (la API controla los dos), sin el prefijo.
+const PANEL = '/cms-edit'
+const panelDir = resolve('dist')
+const hopByHop = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'proxy-connection', 'te', 'trailer'])
+app.use(`${PANEL}/api`, (req, res) => {
+  const headers = Object.fromEntries(Object.entries(req.headers).filter(([k]) => !hopByHop.has(k) && k !== 'host'))
+  const upstream = request({ hostname: api.hostname, port: api.port, path: req.originalUrl.slice(PANEL.length), method: req.method, headers }, (r) => {
+    res.status(r.statusCode ?? 502)
+    for (const [k, v] of Object.entries(r.headers)) if (v !== undefined && !hopByHop.has(k)) res.setHeader(k, v)
+    if (!r.headers['cache-control']) res.setHeader('Cache-Control', 'no-store')
+    r.pipe(res)
+  })
+  upstream.on('error', () => {
+    if (!res.headersSent) res.status(502).json({ error: 'La API no responde.' })
+    else res.end()
+  })
+  req.pipe(upstream)
+})
+if (existsSync(join(panelDir, 'index.html'))) {
+  app.use(`${PANEL}/assets`, express.static(join(panelDir, 'assets'), { immutable: true, maxAge: '1y' }))
+  app.use(PANEL, express.static(panelDir, { index: false, redirect: false, setHeaders: (res) => res.setHeader('Cache-Control', 'no-store') }))
+  app.get([PANEL, `${PANEL}/*`], (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow')
+    res.sendFile(join(panelDir, 'index.html'))
+  })
+} else {
+  console.warn('El panel no está compilado (falta dist/index.html): /cms-edit no va a responder. Corré npm run build.')
+}
+
 // Los archivos con huella en el nombre no cambian: caché de un año.
 app.use('/assets', express.static(join(dist, 'client', 'assets'), { immutable: true, maxAge: '1y' }))
 app.use(express.static(join(dist, 'client'), { maxAge: '1h' }))

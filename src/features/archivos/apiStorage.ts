@@ -1,7 +1,7 @@
 // Biblioteca de archivos en la API local (ADR 0023, etapa 3). Misma interfaz que el repositorio del
 // navegador: el contenido se sube aparte (binario) y la API lo verifica; los datos se mandan como
 // diferencias con la versión de cada archivo (lib/sync).
-import { api, apiSaveError, ApiUnavailableError } from '../../lib/api'
+import { api, apiSaveError, ApiUnavailableError, apiUrl } from '../../lib/api'
 import { applyResult, diffCollection, isEmptyChange, syncedState, type SyncedState } from '../../lib/sync'
 import { MEDIA_SCHEMA_VERSION } from './model'
 import type { MediaRepository } from './storage'
@@ -16,7 +16,7 @@ interface Remote {
 let state: SyncedState = syncedState([], {})
 let files = new Set<string>()
 
-export const mediaFileUrl = (id: string) => `/api/media/${encodeURIComponent(id)}/file`
+export const mediaFileUrl = (id: string) => apiUrl(`/api/media/${encodeURIComponent(id)}/file`)
 
 export const apiMediaRepository: MediaRepository = {
   async load() {

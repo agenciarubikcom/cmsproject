@@ -89,7 +89,7 @@ describe('dibujo en el servidor', () => {
     expect(html).not.toContain('Cargando')
     expect(html).toContain('data-testid="site-note"')
     expect(html).toContain(notes[0].title.replace(/"/g, '&quot;').slice(0, 30))
-  })
+  }, 30_000) // Recarga todos los módulos del sitio: con todas las pruebas en paralelo, puede pasar de 5 s.
 })
 
 describe('hidratación sin diferencias', () => {
@@ -156,5 +156,5 @@ describe('datos por página', () => {
       )
     expect(render()).not.toContain(words)
     expect(render({ body: notes[0].body })).toContain(words)
-  })
+  }, 30_000)
 })

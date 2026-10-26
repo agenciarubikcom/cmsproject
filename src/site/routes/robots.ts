@@ -7,6 +7,6 @@ import { siteData, siteSettings } from '../siteData.server'
 export async function loader() {
   await siteData()
   const base = siteBase(siteSettings())
-  const body = ['User-agent: *', 'Allow: /', 'Allow: /api/public/media/', 'Disallow: /api/', 'Disallow: /buscar', 'Disallow: /vista-previa/', '', `Sitemap: ${base}/sitemap.xml`, ''].join('\n')
+  const body = ['User-agent: *', 'Allow: /', 'Allow: /api/public/media/', 'Disallow: /api/', 'Disallow: /buscar', 'Disallow: /vista-previa/', 'Disallow: /cms-edit', '', `Sitemap: ${base}/sitemap.xml`, ''].join('\n')
   return new Response(body, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } })
 }

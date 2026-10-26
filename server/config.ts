@@ -16,8 +16,14 @@ export const config = {
   sessionHours: 12,
   /** Sin HTTPS en local: la cookie no puede ser `Secure`. Si alguna vez se publica, va en true. */
   secureCookies: process.env.COOKIE_SECURE === 'true',
+  /**
+   * La cookie de sesión vale solo para el panel (`/cms-edit`, ADR 0033): nunca viaja a las páginas del
+   * sitio, que comparten el dominio. Se cambia con COOKIE_PATH si el panel vive en otra dirección.
+   */
+  cookiePath: process.env.COOKIE_PATH ?? '/cms-edit',
   /** Orígenes desde los que se aceptan cambios (el panel con Vite y su vista previa). */
-  allowedOrigins: (process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173')
+  // También el sitio (5175): el panel se puede abrir en /cms-edit del sitio, como en producción (ADR 0033).
+  allowedOrigins: (process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:5175,http://127.0.0.1:5175')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),

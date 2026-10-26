@@ -15,14 +15,16 @@ import type { SiteSettings } from '../general/types'
 import { formatDateTime } from './selectors'
 
 /**
- * Dirección del sitio público para los enlaces: VITE_SITE_URL si está; con el panel en esta máquina, el
- * sitio local; si no, la de General.
+ * Dirección del sitio público para los enlaces: VITE_SITE_URL si está; con el panel de desarrollo
+ * (puerto 5173), el sitio local; si no, la del panel, que vive en el mismo dominio del sitio (ADR 0033).
+ * Sin navegador, la de General.
  */
 function previewBase(settings: SiteSettings): string {
   const configured = import.meta.env.VITE_SITE_URL as string | undefined
   if (configured) return configured.replace(/\/+$/, '')
-  if (typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)) return 'http://localhost:5175'
-  return siteBase(settings)
+  if (typeof window === 'undefined') return siteBase(settings)
+  if (window.location.port === '5173') return `${window.location.protocol}//${window.location.hostname}:5175`
+  return window.location.origin
 }
 
 export function SitePreviewLink({ noteId, dirty }: { noteId: string; dirty: boolean }) {

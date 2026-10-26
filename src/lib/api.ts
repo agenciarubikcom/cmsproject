@@ -14,6 +14,15 @@ export const SERVER_DATA = STORAGE_MODE !== 'local'
 /** Dónde se guarda lo que se edita, para los mensajes del panel. */
 export const SAVED_IN = STORAGE_MODE === 'api' ? 'en la base' : 'en este navegador'
 
+/**
+ * Dirección del panel (ADR 0033): `/cms-edit`, en el mismo dominio del sitio. Sale de la base de Vite
+ * (`base` en vite.config.ts); en el sitio público es la raíz (vacío).
+ */
+export const PANEL_BASE = import.meta.env.BASE_URL.replace(/\/+$/, '')
+
+/** Dirección de una ruta de la API desde el panel: `/cms-edit/api/...` (el servidor la reenvía a la API). */
+export const apiUrl = (path: string) => `${PANEL_BASE}${path}`
+
 export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; status: number; error: string; errors?: Record<string, string> }
 
 export class ApiUnavailableError extends Error {
@@ -25,7 +34,7 @@ export class ApiUnavailableError extends Error {
 export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<ApiResult<T>> {
   let res: Response
   try {
-    res = await fetch(path, {
+    res = await fetch(apiUrl(path), {
       method,
       credentials: 'same-origin',
       headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },

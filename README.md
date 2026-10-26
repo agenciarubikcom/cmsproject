@@ -20,7 +20,7 @@ npm install
 npm run dev
 ```
 
-Abrir http://localhost:5173
+Abrir el panel en http://localhost:5173/cms-edit/ (o, desde el sitio, http://localhost:5175/cms-edit/; ADR 0033).
 
 Otros comandos:
 

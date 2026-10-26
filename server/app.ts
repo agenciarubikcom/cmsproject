@@ -50,8 +50,12 @@ export function buildApp(db: Db, opts: { logger?: boolean; mediaDir?: string } =
   })
 
   const setCookie = (reply: FastifyReply, token: string) =>
-    reply.setCookie(SESSION_COOKIE, token, { path: '/', httpOnly: true, sameSite: 'lax', secure: config.secureCookies, maxAge: config.sessionHours * 3600 })
-  const clearCookie = (reply: FastifyReply) => reply.clearCookie(SESSION_COOKIE, { path: '/' })
+    reply.setCookie(SESSION_COOKIE, token, { path: config.cookiePath, httpOnly: true, sameSite: 'lax', secure: config.secureCookies, maxAge: config.sessionHours * 3600 })
+  // También la de antes de ADR 0033 (con `path: '/'`), para que no quede ninguna.
+  const clearCookie = (reply: FastifyReply) => {
+    reply.clearCookie(SESSION_COOKIE, { path: config.cookiePath })
+    if (config.cookiePath !== '/') reply.clearCookie(SESSION_COOKIE, { path: '/' })
+  }
 
   const mayLogIn = (u: CmsUser, creds: Map<string, unknown>) => Boolean(u.email) && u.status !== 'bloqueado' && creds.has(u.id)
 

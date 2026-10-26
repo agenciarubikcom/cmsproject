@@ -13,8 +13,10 @@ import { ModulesStoreProvider } from '../features/reutilizables/ModulesStore'
 import { MenusStoreProvider } from '../features/menus/MenusStore'
 import { UsuariosStoreProvider } from '../features/usuarios/UsuariosStore'
 import { routes } from './routes'
+import { PANEL_BASE } from '../lib/api'
 
-const router = createBrowserRouter(routes)
+// El panel vive en /cms-edit (ADR 0033): las rutas de abajo son relativas a esa dirección.
+const router = createBrowserRouter(routes, { basename: PANEL_BASE || '/' })
 
 export function App() {
   return (

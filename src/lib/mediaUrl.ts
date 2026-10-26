@@ -2,13 +2,13 @@
 // una URL de objeto (blob:) del archivo guardado en IndexedDB; se crea una sola vez por archivo y por
 // sesión. Lo que no es una referencia (URL https, data URI) se devuelve tal cual.
 import { useEffect, useState } from 'react'
-import { STORAGE_MODE } from './api'
+import { apiUrl, STORAGE_MODE } from './api'
 import { getMediaBlob } from './mediaDb'
 import { publicMediaUrl } from './publicSite'
 import { mediaIdOf } from './mediaRef'
 
 const resolved = new Map<string, string | null>()
-const apiFileUrl = (id: string) => `/api/media/${encodeURIComponent(id)}/file`
+const apiFileUrl = (id: string) => apiUrl(`/api/media/${encodeURIComponent(id)}/file`)
 const pending = new Map<string, Promise<string | null>>()
 
 export function loadMediaUrl(id: string): Promise<string | null> {
