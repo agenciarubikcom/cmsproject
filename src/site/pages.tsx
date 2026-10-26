@@ -38,7 +38,7 @@ export function SiteFrame({ background, children }: { background?: string; child
     }
   }, [background])
   return (
-    <div className="min-h-dvh bg-site-bg font-site-body text-site-text" style={background ? { background } : undefined}>
+    <div className="site-root min-h-dvh bg-site-bg font-site-body text-site-text" style={background ? { background } : undefined}>
       <div className="mx-auto" style={{ maxWidth: 'var(--site-container)' }}>
         {children}
       </div>

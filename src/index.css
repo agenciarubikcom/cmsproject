@@ -331,3 +331,14 @@ textarea:focus-visible {
   background: var(--color-primary);
   opacity: 0.55;
 }
+
+/*
+ * Fondo a todo el ancho de la pantalla (ADR 0034): la cabecera, el pie, los bloques con color y las regiones
+ * «a todo el ancho» pintan su fondo hasta los bordes y su contenido sigue en el contenedor. Una sombra del
+ * mismo color (--bleed) recortada arriba y abajo: no mueve nada ni genera scroll horizontal. Solo en el
+ * sitio público (.site-root, SiteFrame); en las vistas previas del panel el fondo queda en su lienzo.
+ */
+.site-root .site-bleed {
+  box-shadow: 0 0 0 100vmax var(--bleed);
+  clip-path: inset(0 -100vmax);
+}

@@ -6,7 +6,7 @@ import { copyrightText, visibleSocial } from '../theme'
 import type { SiteSettings } from '../types'
 import { MediaImg } from '../../../components/ui/MediaImg'
 import type { MenuLinkView } from '../../menus/types'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Search } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { safeSiteHref, useSiteSurface } from './surface'
@@ -130,7 +130,8 @@ function NavLabel({ item }: { item: MenuLinkView }) {
 export function SiteHeader({ settings, dark = false, subtitle, menu = [] }: { settings: SiteSettings; dark?: boolean; subtitle?: string; menu?: MenuLinkView[] }) {
   const h = settings.header
   return (
-    <header className={`bg-site-header ${h.sticky ? 'sticky top-0 z-10' : ''}`} data-testid="site-header">
+    // Fondo a todo el ancho (ADR 0034); el contenido, en el contenedor.
+    <header className={`site-bleed bg-site-header ${h.sticky ? 'sticky top-0 z-10' : ''}`} style={{ '--bleed': 'var(--site-header-bg)' } as CSSProperties} data-testid="site-header">
       <div className="flex flex-col items-center justify-center gap-1 px-[var(--site-margin)] text-center" style={{ minHeight: 'var(--site-header-height)' }}>
         {h.showLogo && (
           <SiteAnchor href="/" external={false} title="Inicio">
@@ -140,7 +141,7 @@ export function SiteHeader({ settings, dark = false, subtitle, menu = [] }: { se
         {subtitle && <p className="font-site-meta text-[11px] tracking-widest text-site-text-secondary uppercase">{subtitle}</p>}
       </div>
       {h.showNav && menu.length > 0 && (
-        <nav aria-label="Navegación del sitio" className="bg-site-nav font-site-nav" data-testid="site-nav">
+        <nav aria-label="Navegación del sitio" className="site-bleed bg-site-nav font-site-nav" style={{ '--bleed': 'var(--site-nav-bg)' } as CSSProperties} data-testid="site-nav">
           <ul className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 px-[var(--site-margin)] py-2 text-sm font-semibold text-site-nav-text">
             {menu.map((m) =>
               m.search ? (
@@ -192,7 +193,7 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
       )
     })
   return (
-    <footer className="bg-site-secondary px-[var(--site-margin)] py-6 font-site-meta text-sm text-site-bg" data-testid="site-footer">
+    <footer className="site-bleed bg-site-secondary px-[var(--site-margin)] py-6 font-site-meta text-sm text-site-bg" style={{ '--bleed': 'var(--site-secondary)' } as CSSProperties} data-testid="site-footer">
       <div className="grid gap-6" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(10rem, 1fr))` }}>
         <div className="space-y-2">
           <p className="font-site-heading text-lg font-bold">{settings.info.publicName || settings.identity.name}</p>

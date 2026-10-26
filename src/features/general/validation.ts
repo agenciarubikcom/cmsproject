@@ -110,7 +110,7 @@ export function validateSettings(s: SiteSettings): SettingsErrors {
   // Layout
   const l = s.layout
   range(e, 'layout.containerMax', l.containerMax, 768, 2400, ' px')
-  range(e, 'layout.articleMax', l.articleMax, 480, 1200, ' px')
+  range(e, 'layout.articleMax', l.articleMax, 480, 2400, ' px')
   if (!e['layout.articleMax'] && l.articleMax > l.containerMax) e['layout.articleMax'] = 'No puede superar el ancho del contenedor.'
   range(e, 'layout.sideMargin', l.sideMargin, 0, 96, ' px')
   range(e, 'layout.columnGap', l.columnGap, 0, 96, ' px')

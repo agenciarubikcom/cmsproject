@@ -557,6 +557,12 @@ function DesignTabPanel({ siteBackground }: { siteBackground: string }) {
         data-testid="bd-appearance-hasBackground"
       />
       {a.backgroundColor ? <DColor path="appearance.backgroundColor" label="Color de fondo" /> : <p className="text-xs text-ink-secondary">Transparente: el bloque usa los colores del tema del sitio (General).</p>}
+      {a.backgroundColor && (
+        <div>
+          <Checkbox label="Fondo a todo el ancho de la pantalla" checked={a.fullBleed} onChange={(e) => set('appearance.fullBleed', e.target.checked)} data-testid="bd-appearance-fullBleed" />
+          <p className="mt-1 text-xs text-ink-secondary">En el sitio, si el bloque ocupa todo el ancho de la página: el color llega a los bordes y el contenido sigue en el contenedor.</p>
+        </div>
+      )}
       <DSelect
         path="appearance.textColorMode"
         label="Color del texto"

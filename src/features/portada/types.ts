@@ -227,6 +227,11 @@ export interface BlockAppearance {
   /** Espacio respecto del bloque anterior y del siguiente. */
   marginTop: number
   marginBottom: number
+  /**
+   * Con color de fondo, el fondo llega a los bordes de la pantalla y el contenido sigue en el contenedor
+   * (ADR 0034). Solo en el sitio y si el bloque ocupa todo el ancho de la página. Opcional: `true` al leer.
+   */
+  fullBleed: boolean
 }
 
 export type HeaderType = 'titulo' | 'logo' | 'titulo-logo' | 'ninguno'

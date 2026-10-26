@@ -53,6 +53,7 @@ export function SiteObjectBody({
   tileLink,
   tileActions,
   videoMode = 'loop',
+  fullWidth = false,
   testId,
 }: {
   object: PortadaObject
@@ -68,6 +69,8 @@ export function SiteObjectBody({
   tileActions?: (r: ResolvedItem) => ReactNode
   /** Videos de las promos: en el editor, solo la imagen ('poster'); en el sitio, en loop. */
   videoMode?: VideoMode
+  /** Ocupa todo el ancho de la página (región de 12 columnas): su fondo puede llegar a los bordes (ADR 0034). */
+  fullWidth?: boolean
   testId?: string
 }) {
   const { data } = usePortada()
@@ -98,7 +101,7 @@ export function SiteObjectBody({
           <div {...list}>{slots.empty}</div>
         ) : (
           <div {...list}>
-            <BlockFrame design={getBlockDesign(page, object.id)} objectId={object.id} objectName={object.name} pageId={page.id} doc={data} breakpoint={bp} siteBackground={siteBackground}>
+            <BlockFrame design={getBlockDesign(page, object.id)} objectId={object.id} objectName={object.name} pageId={page.id} doc={data} breakpoint={bp} siteBackground={siteBackground} fullWidth={fullWidth}>
               <BlockGridView items={items} config={getBlockConfig(page, object.id)} breakpoint={bp} tileLink={tileLink ?? siteTileLink} tileActions={tileActions} videoMode={videoMode} />
             </BlockFrame>
           </div>
@@ -246,12 +249,12 @@ export function SiteLayout({ container, bp, siteBackground }: { container: Page;
             .map((object) =>
               object.type === 'modulo' ? (
                 // Módulo reutilizable (ADR 0019): definición compartida + ajustes de este lugar.
-                <PortadaModule key={object.id} object={object} page={container} bp={bp} span={bp === 'desktop' ? region.span : 12} spans={{ desktop: region.span, tablet: 12, mobile: 12 }} />
+                <PortadaModule key={object.id} object={object} page={container} bp={bp} span={bp === 'desktop' ? region.span : 12} spans={{ desktop: region.span, tablet: 12, mobile: 12 }} fullWidth={region.span === 12} />
               ) : object.type === 'banner' ? (
                 // Publicidad: espacio reservado con el tamaño del dispositivo simulado; el código no se ejecuta.
                 <BannerModule key={object.id} object={object} device={bp} mode="preview" />
               ) : (
-                <SiteObjectBody key={object.id} object={object} items={visibleItems(data, container, object)} page={container} bp={bp} siteBackground={siteBackground} testId={object.type === 'grilla' ? `preview-grid-${object.id}` : undefined} />
+                <SiteObjectBody key={object.id} object={object} items={visibleItems(data, container, object)} page={container} bp={bp} siteBackground={siteBackground} fullWidth={region.span === 12} testId={object.type === 'grilla' ? `preview-grid-${object.id}` : undefined} />
               ),
             )}
         </div>

@@ -30,6 +30,7 @@ export function ModuleView({
   breakpoint,
   responsive,
   placementId,
+  fullWidth,
   density,
   surface: surfaceProp,
 }: {
@@ -45,6 +46,8 @@ export function ModuleView({
   responsive?: ModuleResponsive
   /** Grilla: colocación (para registrar los clics del sponsor). */
   placementId?: string
+  /** Grilla: el lugar ocupa todo el ancho de la página (su fondo puede llegar a los bordes, ADR 0034). */
+  fullWidth?: boolean
   /** Grilla: versión reducida (Modo Contenido compacto). */
   density?: 'normal' | 'compacta'
   /**
@@ -70,6 +73,7 @@ export function ModuleView({
         breakpoint={responsive ? 'auto' : (breakpoint ?? resolved.grid.breakpoint ?? 'desktop')}
         layouts={responsive?.grid}
         placementId={placementId}
+        fullWidth={fullWidth}
         density={density}
         surface={surface}
       />
@@ -122,6 +126,7 @@ function GridModuleView({
   breakpoint,
   layouts,
   placementId,
+  fullWidth = false,
   density = 'normal',
   surface,
 }: {
@@ -133,6 +138,7 @@ function GridModuleView({
   breakpoint: Breakpoint | 'auto'
   layouts?: Record<Breakpoint, Breakpoint>
   placementId?: string
+  fullWidth?: boolean
   density?: 'normal' | 'compacta'
   surface: 'panel' | 'public'
 }) {
@@ -156,7 +162,7 @@ function GridModuleView({
   })
   return (
     <section data-testid={testId} data-module={resolved.moduleId} data-presentation="grid" data-breakpoint={breakpoint}>
-      <BlockFrame design={grid.design} objectId={placementId ?? resolved.moduleId} objectName={resolved.title} pageId="modulo" doc={data} breakpoint={breakpoint} compact={density === 'compacta'} testId={testId ? `${testId}-frame` : undefined}>
+      <BlockFrame design={grid.design} objectId={placementId ?? resolved.moduleId} objectName={resolved.title} pageId="modulo" doc={data} breakpoint={breakpoint} compact={density === 'compacta'} fullWidth={fullWidth} testId={testId ? `${testId}-frame` : undefined}>
         {entries.length === 0 ? empty : <GridCellsView entries={entries} config={grid.config} breakpoint={breakpoint} layouts={layouts} density={density} rowHeight={density === 'compacta' ? 22 : 44} />}
       </BlockFrame>
     </section>

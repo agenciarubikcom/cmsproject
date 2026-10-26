@@ -49,6 +49,7 @@ export function defaultAppearance(): BlockAppearance {
     padding: 0,
     marginTop: 0,
     marginBottom: 0,
+    fullBleed: true,
   }
 }
 
@@ -181,6 +182,7 @@ export function normalizeBlockDesign(raw: unknown): BlockDesign {
       padding: num(a.padding, 0, DESIGN_LIMITS.padding),
       marginTop: num(a.marginTop, 0, DESIGN_LIMITS.margin),
       marginBottom: num(a.marginBottom, 0, DESIGN_LIMITS.margin),
+      fullBleed: a.fullBleed !== false,
     },
     header: {
       type: oneOf(h.type, ['titulo', 'logo', 'titulo-logo', 'ninguno'] as const, d.header.type),

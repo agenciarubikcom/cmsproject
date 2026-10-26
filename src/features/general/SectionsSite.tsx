@@ -366,7 +366,7 @@ export function LayoutSection() {
           <FormCard title="Anchos">
             <div className="grid gap-4 sm:grid-cols-2">
               <NumberField path="layout.containerMax" label="Ancho máximo del contenedor" min={768} max={2400} unit="px" />
-              <NumberField path="layout.articleMax" label="Ancho máximo del cuerpo de las notas" min={480} max={1200} unit="px" />
+              <NumberField path="layout.articleMax" label="Ancho máximo del cuerpo de las notas" min={480} max={2400} unit="px" />
               <NumberField path="layout.sidebarWidth" label="Barra lateral de las notas" min={160} max={480} unit="px" hint="Columna lateral del sitio en las notas (relacionadas, publicidad)." />
             </div>
           </FormCard>

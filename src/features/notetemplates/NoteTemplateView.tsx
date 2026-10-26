@@ -360,7 +360,12 @@ export function NoteTemplateView({ template, note, section, notes, settings, bre
           </div>
         )
         const row = (
-          <div style={{ background: rowBg }} className={hideClass(region.hidden) || undefined} data-testid={`nt-region-${region.id}`} data-region-name={region.name}>
+          <div
+            style={rowBg ? ({ background: rowBg, '--bleed': rowBg } as CSSProperties) : undefined}
+            className={`${rowBg ? 'site-bleed' : ''} ${hideClass(region.hidden)}`.trim() || undefined}
+            data-testid={`nt-region-${region.id}`}
+            data-region-name={region.name}
+          >
             <div className={full ? undefined : containerClass} style={full ? { background: rowBg ? undefined : 'var(--site-bg)' } : { ...containerStyle, background: rowBg ? undefined : 'var(--site-bg)' }}>
               <div className={auto && !full ? 'rb-pi' : undefined} style={full ? { ...rStyle, paddingLeft: 0, paddingRight: 0 } : rStyle}>
                 {body}

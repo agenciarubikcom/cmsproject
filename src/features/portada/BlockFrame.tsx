@@ -45,6 +45,8 @@ interface BlockFrameProps {
   navigable?: boolean
   /** Recorta el contenido a las esquinas redondeadas (desactivado en el editor, por Gridstack). */
   clip?: boolean
+  /** El bloque ocupa todo el ancho de la página: con su opción, el fondo llega a los bordes (ADR 0034). */
+  fullWidth?: boolean
   testId?: string
 }
 
@@ -90,7 +92,7 @@ function MaybeLink({ link, children, className, testId, onActivate, navigable, l
 }
 
 /** Bloque en grilla con su diseño. `children` es la grilla de noticias (vista o editor Gridstack). */
-export function BlockFrame({ design, objectId, objectName, pageId, doc, breakpoint, children, compact = false, siteBackground, navigable = false, clip = true, testId }: BlockFrameProps) {
+export function BlockFrame({ design, objectId, objectName, pageId, doc, breakpoint, children, compact = false, siteBackground, navigable = false, clip = true, fullWidth = false, testId }: BlockFrameProps) {
   const { appearance: a, header: h, sponsor: s } = design
   const colors = resolveBlockColors(a, siteBackground)
   const hc = resolveHeaderColors(design, colors)
@@ -283,6 +285,8 @@ export function BlockFrame({ design, objectId, objectName, pageId, doc, breakpoi
     marginBottom: a.marginBottom && !compact ? a.marginBottom : undefined,
     overflow: clip && a.borderRadius ? 'clip' : undefined,
   }
+  const bleed = fullWidth && a.fullBleed && Boolean(colors.background)
+  if (bleed) (frameStyle as Record<string, unknown>)['--bleed'] = colors.background
 
   // Un encabezado por cada forma distinta que toma según el tamaño (casi siempre, una sola).
   const views = breakpoint === 'auto' ? VIEWPORTS : [breakpoint]
@@ -294,7 +298,14 @@ export function BlockFrame({ design, objectId, objectName, pageId, doc, breakpoi
   }
 
   return (
-    <section data-testid={testId ?? `block-frame-${objectId}`} data-block-bg={colors.background ?? 'transparente'} data-block-text={colors.text ?? 'tema'} aria-label={hasBrand ? undefined : objectName} style={frameStyle}>
+    <section
+      className={bleed ? 'site-bleed' : undefined}
+      data-testid={testId ?? `block-frame-${objectId}`}
+      data-block-bg={colors.background ?? 'transparente'}
+      data-block-text={colors.text ?? 'tema'}
+      aria-label={hasBrand ? undefined : objectName}
+      style={frameStyle}
+    >
       {[...variants.values()].map((bps) =>
         variants.size === 1 ? (
           <Fragment key={bps[0]}>{headerFor(bps[0])}</Fragment>

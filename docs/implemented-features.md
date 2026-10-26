@@ -359,6 +359,12 @@ Posiciones publicitarias reutilizables y un objeto **Banner** que las coloca en 
 - Se rechazan snippets con credenciales aparentes.
 - Los permisos son simulados: el control real necesita backend.
 
+## 48. Fondos a todo el ancho y anchos de lectura libres
+
+- **Hasta los bordes:** la cabecera, la navegación, el pie, los bloques con color que ocupan todo el ancho y las regiones «a todo el ancho» de las plantillas pintan su fondo hasta los bordes de la pantalla, y el contenido queda en el contenedor.
+- **Anchos:** el cuerpo de las notas (General › Layout) y el ancho de lectura de las plantillas aceptan hasta 2400 px, sin superar el contenedor.
+- **Detalle:** ADR 0034.
+
 ## 47. Cabecera de notas y secciones sin texto de más
 
 - **Confirmado:** el usuario veía en la cabecera más de lo que había cargado en el menú. El elemento «Cabecera del sitio» de las plantillas de notas y secciones agregaba siempre el nombre de la sección debajo del logo, y en una nota de Economía se veía «Economía» dos veces.
