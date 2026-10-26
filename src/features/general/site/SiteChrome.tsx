@@ -115,7 +115,9 @@ export function SiteLogo({ settings, dark = false, className = '' }: { settings:
         src={src}
         alt={settings.identity.name}
         className={`w-auto object-contain ${className}`}
-        style={{ height: settings.header.logoHeight, maxWidth: `min(${settings.header.logoMaxWidth}px, 100%)` }}
+        // Sin porcentajes en el máximo: al medir el enlace se ignoran, y quedaba tan ancho como el logo sin
+        // achicar (el logo, corrido a la izquierda). El ancho de la pantalla sí cuenta.
+        style={{ height: settings.header.logoHeight, maxWidth: `min(${settings.header.logoMaxWidth}px, calc(100vw - 2 * var(--site-margin)))` }}
         data-testid="site-logo"
       />
     )

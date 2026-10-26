@@ -369,6 +369,7 @@ Posiciones publicitarias reutilizables y un objeto **Banner** que las coloca en 
   - «Ubicación del logotipo»: centrado (por defecto, como antes) o a la izquierda. El texto de debajo del logo sigue la misma ubicación.
 
   Son campos que se completan al leer, sin migración.
+- **Corregido después (logo corrido a la izquierda):** el ancho máximo no puede llevar porcentajes (`min(…px, 100%)`). Al medir el enlace, el navegador los ignora: el enlace quedaba tan ancho como el logo sin achicar y el logo, pegado a su izquierda. Ahora el tope es el ancho de la pantalla menos los márgenes. Verificado: el centro del logo coincide con el de la cabecera.
 - **Sin cambios:** los logos de los encabezados y sponsors de los bloques tienen otra disposición y no se tocaron.
 
 ## 48. Fondos a todo el ancho y anchos de lectura libres
