@@ -16,10 +16,11 @@ describe('imágenes guardadas dentro de las notas', () => {
   let t: Awaited<ReturnType<typeof startTestApi>>
   let owner = ''
   const tenant = defaultTenant().id
+  // Levanta una API de prueba completa: con todas las pruebas en paralelo puede pasar de los 10 s por defecto.
   beforeAll(async () => {
     t = await startTestApi()
     owner = await t.ownerSession()
-  })
+  }, 60_000)
   afterAll(() => t.close())
 
   it('lee data URI en base64 y en texto (los SVG de ejemplo); lo demás no', () => {
