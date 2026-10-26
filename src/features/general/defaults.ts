@@ -147,6 +147,7 @@ export function createDefaultSettings(): SiteSettings {
       height: 72,
       logoHeight: 48,
       logoMaxWidth: 320,
+      logoAlign: 'centro',
       background: '#ffffff',
       navBackground: '#1e293b',
       navText: '#ffffff',

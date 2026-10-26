@@ -40,6 +40,14 @@ export function HeaderSection() {
               <NumberField path="header.logoHeight" label="Alto del logotipo" min={16} max={160} unit="px" />
               <NumberField path="header.logoMaxWidth" label="Ancho máximo del logotipo" min={40} max={1200} unit="px" />
             </div>
+            <SelectField
+              path="header.logoAlign"
+              label="Ubicación del logotipo"
+              options={[
+                { value: 'centro', label: 'Centrado' },
+                { value: 'izquierda', label: 'A la izquierda' },
+              ]}
+            />
             <div className="grid gap-4 sm:grid-cols-3">
               <ColorField path="header.background" label="Fondo de la cabecera" />
               <ColorField path="header.navBackground" label="Fondo de la navegación" />

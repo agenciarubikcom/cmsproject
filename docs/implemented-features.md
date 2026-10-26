@@ -363,7 +363,12 @@ Posiciones publicitarias reutilizables y un objeto **Banner** que las coloca en 
 
 - **Confirmado (el SVG no se veía):** un SVG sin `width`/`height` (solo `viewBox`) no tiene medidas propias. Con alto máximo y ancho automático, dentro del enlace de la cabecera quedaba en 0 × 0. Reproducido en el navegador.
 - **Ahora:** el logotipo tiene un alto fijo y el ancho sale de sus proporciones (el mismo SVG mide 192 × 48). Nunca pasa el ancho máximo ni el de la pantalla. La miniatura del logo en General usa lo mismo.
-- **Nuevo en General › Cabecera:** «Alto del logotipo» (48 px por defecto, el de antes) y «Ancho máximo del logotipo» (320 px). Son campos que se completan al leer, sin migración.
+- **Nuevo en General › Cabecera:**
+  - «Alto del logotipo» (48 px por defecto, el de antes);
+  - «Ancho máximo del logotipo» (320 px);
+  - «Ubicación del logotipo»: centrado (por defecto, como antes) o a la izquierda. El texto de debajo del logo sigue la misma ubicación.
+
+  Son campos que se completan al leer, sin migración.
 - **Sin cambios:** los logos de los encabezados y sponsors de los bloques tienen otra disposición y no se tocaron.
 
 ## 48. Fondos a todo el ancho y anchos de lectura libres

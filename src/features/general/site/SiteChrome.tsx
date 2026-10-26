@@ -144,7 +144,7 @@ export function SiteHeader({ settings, dark = false, subtitle, menu = [] }: { se
   return (
     // Fondo a todo el ancho (ADR 0034); el contenido, en el contenedor.
     <header className={`site-bleed bg-site-header ${h.sticky ? 'sticky top-0 z-10' : ''}`} style={{ '--bleed': 'var(--site-header-bg)' } as CSSProperties} data-testid="site-header">
-      <div className="flex flex-col items-center justify-center gap-1 px-[var(--site-margin)] text-center" style={{ minHeight: 'var(--site-header-height)' }}>
+      <div className={`flex flex-col justify-center gap-1 px-[var(--site-margin)] ${h.logoAlign === 'izquierda' ? 'items-start text-left' : 'items-center text-center'}`} style={{ minHeight: 'var(--site-header-height)' }} data-logo-align={h.logoAlign}>
         {h.showLogo && (
           <SiteAnchor href="/" external={false} title="Inicio">
             <SiteLogo settings={settings} dark={dark} />

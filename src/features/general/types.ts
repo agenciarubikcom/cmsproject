@@ -89,6 +89,8 @@ export interface SiteHeader {
   logoHeight: number
   /** Ancho máximo del logotipo (px): uno muy ancho se achica para no pasarlo. */
   logoMaxWidth: number
+  /** Dónde va el logotipo (y el texto de debajo) en la cabecera. */
+  logoAlign: 'centro' | 'izquierda'
   background: string
   navBackground: string
   navText: string

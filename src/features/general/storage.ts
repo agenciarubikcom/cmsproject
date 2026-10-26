@@ -40,6 +40,7 @@ export function normalizeSettings(raw: unknown): SiteSettings {
   const withId = <T extends { id: string }>(prefix: string, item: T): T => ({ ...item, id: item.id || uid(prefix) })
   const link = (l: unknown): LinkItem => withId('enlace', mergeWithDefaults<LinkItem>({ id: '', label: '', url: '' }, l))
   s.header.menu = s.header.menu.map(link)
+  if (s.header.logoAlign !== 'izquierda') s.header.logoAlign = 'centro'
   s.footer.legalLinks = s.footer.legalLinks.map(link)
   s.footer.contactLinks = s.footer.contactLinks.map(link)
   s.footer.groups = s.footer.groups.map((g): LinkGroup => {

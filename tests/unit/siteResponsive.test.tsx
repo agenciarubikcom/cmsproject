@@ -76,7 +76,7 @@ describe('cabecera del sitio en las plantillas', () => {
 })
 
 describe('logotipo de la cabecera', () => {
-  it('alto y ancho máximo en General: la configuración guardada antes recibe los de siempre', async () => {
+  it('alto, ancho máximo y ubicación en General: la configuración guardada antes recibe los de siempre', async () => {
     const { normalizeSettings } = await import('../../src/features/general/storage')
     const { validateSettings } = await import('../../src/features/general/validation')
     const old = createDefaultSettings() as unknown as { header: Record<string, unknown> }
@@ -84,6 +84,10 @@ describe('logotipo de la cabecera', () => {
     delete old.header.logoMaxWidth
     const s = normalizeSettings(old)
     expect([s.header.logoHeight, s.header.logoMaxWidth]).toEqual([48, 320])
+    // Ubicación: centrado como siempre; un valor desconocido, también centrado.
+    expect(s.header.logoAlign).toBe('centro')
+    expect(normalizeSettings({ ...s, header: { ...s.header, logoAlign: 'derecha' } }).header.logoAlign).toBe('centro')
+    expect(normalizeSettings({ ...s, header: { ...s.header, logoAlign: 'izquierda' } }).header.logoAlign).toBe('izquierda')
     expect(validateSettings({ ...s, header: { ...s.header, logoMaxWidth: 5000 } })['header.logoMaxWidth']).toBeTruthy()
     expect(validateSettings(s)['header.logoHeight']).toBeUndefined()
   })
