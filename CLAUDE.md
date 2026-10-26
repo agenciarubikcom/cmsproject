@@ -66,6 +66,10 @@ Réplica local de estudio de un CMS editorial, inspirada en Thinkindot CMS. Es R
 - Migraciones al iniciar (solo sin la API; con la API los datos ya están en la base): `runStartupMigrations()` (`taxonomy/migration.ts`) después `runUsersStartupMigration()` (`usuarios/migration.ts`) y `runWidgetsStartupMigration()` (`reutilizables/migration.ts`, widgets → módulos) corren en `main.tsx` antes de dibujar, con copia previa e idempotentes. Esquemas actuales: Portada 7, Contenidos 3, plantillas de notas y secciones 3, taxonomía 1, archivos 1, usuarios 1, módulos 1, menús 1.
 - Si cambiás la forma de los datos guardados, subí la versión de esquema del módulo (`SCHEMA_VERSION` o `CONTENIDOS_SCHEMA_VERSION`) y agregá una migración en su `migrations.ts`. La excepción son los campos nuevos opcionales que se normalizan al leerlos, como `Page.blockDesigns`, `PortadaObject.banner`, `PortadaObject.selection`, `Page.selectionOverrides`, `Template.pageType`, `Note.embeds`, `Note.templateId`, `Note.designOverrides`, `Note.promo`, `NotePromo.clip`, `NotePromo.titleSize`, `PortadaItem.titleSize`, `PortadaObject.module`, los tipos `modulo`, `ModuleDefinition.grid` y el contenido de sus posiciones (`kind`, `image`, `video`, `html`, `titleSize`), `Category.templateId`, `Category.menuId` y `PortalPage.menuId`.
 
+## Git
+
+El proyecto usa Git (rama `main`, desde 2026-10-26). Mensajes de commit en español: qué cambió y por qué. Nunca agregues `.env.local` ni otros `.env`, `backups/`, `storage/`, los respaldos `redaccion-cms-*.json` ni lo compilado (`dist/`, `dist-site/`, `.react-router/`): están en `.gitignore` porque tienen datos del medio o se generan. Antes de un commit, revisá que no entre ninguna contraseña, token o cadena de conexión. Los finales de línea son LF (`.gitattributes`).
+
 ## Antes de terminar
 
 `npm run build`, `npm run lint` y `npm test` (Vitest, `tests/unit/`) deben pasar sin errores ni avisos. Única excepción conocida y ajena: «The `envFile` option is deprecated» al compilar el sitio (lo emite @react-router/dev 7.18 con Vite 8; ADR 0026). Documentá en `docs/` lo confirmado, lo inferido y lo propuesto.

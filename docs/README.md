@@ -262,6 +262,7 @@ Comandos:
 - `npm run db:import -- archivo.json`: carga un respaldo del panel.
 - `npm run db:backup`: copia la base y los archivos a `backups/<fecha>/` (ADR 0024).
 - Vista previa de notas sin publicar (ADR 0031): desde el editor, «Enlace de vista previa». En otra máquina, `VITE_SITE_URL` indica la dirección del sitio para armar el enlace.
+- **Git:** el proyecto está versionado (rama `main`). `.gitignore` deja afuera la configuración local, las copias, los archivos subidos y lo compilado.
 - `npm run start:site`: el sitio compilado, como en producción (`server/site.ts`, http://localhost:5175; antes `npm run build` y con la API corriendo). Reenvía a la API solo `/api/public/*` (ADR 0026) y pone los encabezados de caché para Cloudflare (`SITE_EDGE_SECONDS`, ADR 0029). Con `CLOUDFLARE_ZONE_ID` y `CLOUDFLARE_API_TOKEN`, la API borra la caché de Cloudflare al publicar.
 - `npm run dev:site`: solo el sitio público en http://localhost:5175, dibujado en el servidor (ADR 0026); `npm run dev` ya lo incluye. `npm run build` también compila el sitio (cliente y servidor, en `dist-site/`).
 - `npm run db:mover-imagenes`: pasa a Archivos las imágenes guardadas dentro de las notas como data URI, con copia previa (ADR 0027); `-- --prueba` solo informa.
