@@ -9,7 +9,7 @@ import type { MenuAssignments, MenuItem, MenuLinkView, MenuPageType, MenusData, 
 
 export const MENUS_SCHEMA_VERSION = 1
 
-export const MENU_LIMITS = { menus: 20, name: 60, label: 60, items: 12, children: 12, path: 200 } as const
+export const MENU_LIMITS = { menus: 20, name: 60, label: 60, items: 12, children: 12, path: 200, placeholder: 60 } as const
 
 export const MENU_PAGE_TYPES: Record<MenuPageType, { label: string; description: string }> = {
   home: { label: 'Home', description: 'La portada principal del sitio.' },
@@ -25,6 +25,7 @@ export const MENU_TARGETS: Record<MenuTargetKind, { label: string; hint: string 
   pagina: { label: 'Página de Portada', hint: 'Home o una página armada en Portada.' },
   ruta: { label: 'Enlace interno', hint: 'Una dirección de este sitio que empieza con “/”, por ejemplo /contacto.' },
   externo: { label: 'Enlace externo', hint: 'Una dirección http o https de otro sitio.' },
+  buscador: { label: 'Buscador', hint: 'Lleva a la búsqueda del sitio (/buscar), como ícono o como caja para escribir. Uno por menú, en el primer nivel.' },
 }
 
 /** Lo que hace falta para resolver y validar los destinos. */
@@ -44,6 +45,7 @@ export function emptyTarget(kind: MenuTargetKind): MenuTarget {
   if (kind === 'categoria') return { kind, categoryId: '', withChildren: false }
   if (kind === 'pagina') return { kind, pageId: '' }
   if (kind === 'ruta') return { kind, path: '/' }
+  if (kind === 'buscador') return { kind, display: 'icono', placeholder: '' }
   return { kind, url: '', newTab: true }
 }
 
@@ -77,6 +79,8 @@ function normalizeTarget(raw: unknown): MenuTarget | null {
       return { kind: 'ruta', path: str(r.path, MENU_LIMITS.path) }
     case 'externo':
       return { kind: 'externo', url: str(r.url, 2048), newTab: r.newTab !== false }
+    case 'buscador':
+      return { kind: 'buscador', display: r.display === 'caja' ? 'caja' : 'icono', placeholder: str(r.placeholder, MENU_LIMITS.placeholder) }
     default:
       return null
   }
@@ -141,6 +145,7 @@ const categoryHref = (c: Pick<Category, 'slug'>) => `/seccion/${c.slug}`
 export function defaultLabel(target: MenuTarget, ctx: MenuContext): string {
   if (target.kind === 'categoria') return ctx.categories.find((c) => c.id === target.categoryId)?.name ?? ''
   if (target.kind === 'pagina') return ctx.pages.find((p) => p.id === target.pageId && p.kind === 'page')?.name ?? ''
+  if (target.kind === 'buscador') return 'Buscar'
   return ''
 }
 
@@ -165,6 +170,8 @@ export function targetError(target: MenuTarget, ctx: MenuContext): string | null
     case 'externo':
       if (!target.url.trim()) return 'Escribí la dirección.'
       return safeExternalUrl(target.url.trim()) ? null : 'La dirección no es válida. Usá una dirección http o https completa.'
+    case 'buscador':
+      return null
   }
 }
 
@@ -181,7 +188,11 @@ export function validateMenu(menu: SiteMenu, ctx: MenuContext): Record<string, s
     check(item)
     if (item.children.length > MENU_LIMITS.children) e[item.id] = `Hasta ${MENU_LIMITS.children} elementos en un submenú.`
     item.children.forEach(check)
+    for (const c of item.children) if (c.target.kind === 'buscador') e[c.id] = 'El buscador va en el primer nivel del menú, no en un submenú.'
+    if (item.target.kind === 'buscador' && item.children.length) e[item.id] = 'El buscador no lleva submenú: quitá sus elementos.'
   }
+  // Un solo buscador por menú.
+  menu.items.filter((i) => i.target.kind === 'buscador').slice(1).forEach((i) => (e[i.id] = 'Ya hay un buscador en este menú.'))
   return e
 }
 
@@ -196,6 +207,8 @@ function hrefOf(target: MenuTarget, ctx: MenuContext): { href: string; external:
       return { href: target.path, external: false, newTab: false }
     case 'externo':
       return { href: safeExternalUrl(target.url.trim())!, external: true, newTab: target.newTab }
+    case 'buscador':
+      return { href: '/buscar', external: false, newTab: false }
   }
 }
 
@@ -203,6 +216,8 @@ function resolveItem(item: MenuItem, ctx: MenuContext, depth: number): MenuLinkV
   const link = hrefOf(item.target, ctx)
   const label = itemLabel(item, ctx)
   if (!link || !label) return null
+  // El buscador: solo en el primer nivel y sin submenú.
+  if (item.target.kind === 'buscador') return depth === 0 ? { id: item.id, label, ...link, children: [], search: { display: item.target.display, placeholder: item.target.placeholder } } : null
   const own = depth === 0 ? item.children.map((c) => resolveItem(c, ctx, 1)).filter((c): c is MenuLinkView => c !== null) : []
   // Subcategorías activas de la categoría, después de los subelementos propios y sin repetir destinos.
   const auto =

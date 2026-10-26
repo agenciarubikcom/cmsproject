@@ -8,7 +8,7 @@ import { MediaImg } from '../../../components/ui/MediaImg'
 import type { MenuLinkView } from '../../menus/types'
 import type { ReactNode } from 'react'
 import { Search } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { safeSiteHref, useSiteSurface } from './surface'
 
 /**
@@ -26,21 +26,52 @@ function SiteAnchor({ href, external, newTab = false, title, className = '', chi
   )
 }
 
-/** Acceso a la búsqueda del sitio (ADR 0030): en el sitio, un enlace a `/buscar`; en el panel, solo se muestra. */
-function SearchLink() {
+/**
+ * Buscador del menú (ADR 0032): una lupa que lleva a `/buscar` o una caja para escribir, que busca al
+ * apretar Enter. `item.label` es su nombre accesible. En el panel (vistas previas) se ve igual, sin buscar.
+ */
+function MenuSearch({ item }: { item: MenuLinkView }) {
   const { isPublic } = useSiteSurface()
-  const icon = <Search className="size-5" aria-hidden />
-  const className = 'inline-flex size-9 items-center justify-center rounded-full text-site-text hover:bg-site-card'
-  if (!isPublic)
-    return (
-      <span title="Buscar (/buscar)" className={className} data-testid="site-search-link">
+  const navigate = useNavigate()
+  const display = item.search?.display ?? 'icono'
+  if (display === 'icono') {
+    const className = 'inline-flex size-8 items-center justify-center rounded-full hover:bg-site-bg/15'
+    const icon = <Search className="size-4" aria-hidden />
+    return isPublic ? (
+      <Link to="/buscar" aria-label={item.label} title={item.label} className={className} data-testid="site-search-link">
+        {icon}
+      </Link>
+    ) : (
+      <span title={`${item.label} (/buscar)`} className={className} data-testid="site-search-link">
         {icon}
       </span>
     )
+  }
   return (
-    <Link to="/buscar" aria-label="Buscar" className={className} data-testid="site-search-link">
-      {icon}
-    </Link>
+    <form
+      role="search"
+      action="/buscar"
+      method="get"
+      className="relative flex items-center"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!isPublic) return
+        const q = String(new FormData(e.currentTarget).get('q') ?? '').trim()
+        void navigate(q ? `/buscar?q=${encodeURIComponent(q)}` : '/buscar')
+      }}
+      data-testid="site-search-box"
+    >
+      <Search className="pointer-events-none absolute left-2.5 size-3.5 text-site-text-secondary" aria-hidden />
+      <input
+        type="search"
+        name="q"
+        aria-label={item.label}
+        placeholder={item.search?.placeholder || item.label}
+        maxLength={100}
+        readOnly={!isPublic}
+        className="h-8 w-40 rounded-full bg-site-bg py-1 pr-3 pl-8 font-site-body text-sm font-normal text-site-text placeholder:text-site-text-secondary"
+      />
+    </form>
   )
 }
 
@@ -100,10 +131,7 @@ export function SiteHeader({ settings, dark = false, subtitle, menu = [] }: { se
   const h = settings.header
   return (
     <header className={`bg-site-header ${h.sticky ? 'sticky top-0 z-10' : ''}`} data-testid="site-header">
-      <div className="relative flex flex-col items-center justify-center gap-1 px-[var(--site-margin)] text-center" style={{ minHeight: 'var(--site-header-height)' }}>
-        <div className="absolute top-1/2 right-[var(--site-margin)] -translate-y-1/2">
-          <SearchLink />
-        </div>
+      <div className="flex flex-col items-center justify-center gap-1 px-[var(--site-margin)] text-center" style={{ minHeight: 'var(--site-header-height)' }}>
         {h.showLogo && (
           <SiteAnchor href="/" external={false} title="Inicio">
             <SiteLogo settings={settings} dark={dark} />
@@ -113,9 +141,13 @@ export function SiteHeader({ settings, dark = false, subtitle, menu = [] }: { se
       </div>
       {h.showNav && menu.length > 0 && (
         <nav aria-label="Navegación del sitio" className="bg-site-nav font-site-nav" data-testid="site-nav">
-          <ul className="flex flex-wrap justify-center gap-x-5 gap-y-1 px-[var(--site-margin)] py-2 text-sm font-semibold text-site-nav-text">
+          <ul className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 px-[var(--site-margin)] py-2 text-sm font-semibold text-site-nav-text">
             {menu.map((m) =>
-              m.children.length === 0 ? (
+              m.search ? (
+                <li key={m.id} className="flex items-center">
+                  <MenuSearch item={m} />
+                </li>
+              ) : m.children.length === 0 ? (
                 <li key={m.id}>
                   <NavLabel item={m} />
                 </li>

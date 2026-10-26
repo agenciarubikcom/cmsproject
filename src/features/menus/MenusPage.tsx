@@ -232,7 +232,7 @@ function MenuEditor({ menu, onDirty, onDeleted }: { menu: SiteMenu; onDirty: (di
         {draft.items.map((item, i) => (
           <div key={item.id} className={`${surfaceClass} p-4`}>
             <ItemFields item={item} index={i} count={draft.items.length} error={shown[item.id]} context={context} onChange={(patch) => updateItem(item.id, patch)} onMove={(d) => moveItem(null, i, d)} onRemove={() => removeItem(item.id)} />
-            {(
+            {item.target.kind !== 'buscador' && (
               <div className="mt-4 space-y-3 border-t border-line pt-3 pl-4 sm:pl-6">
                 {item.children.map((child, j) => (
                   <div key={child.id} className="flex gap-2">
@@ -323,6 +323,14 @@ function ItemFields({
               <TextInput id={id('path')} value={t.path} maxLength={MENU_LIMITS.path} placeholder="/contacto" spellCheck={false} onChange={(e) => setTarget({ ...t, path: e.target.value.trim() })} aria-invalid={Boolean(error)} data-testid={`menu-path-${item.id}`} />
             </Field>
           )}
+          {t.kind === 'buscador' && (
+            <Field label="Cómo se ve" htmlFor={id('display')}>
+              <Select id={id('display')} value={t.display} onChange={(e) => setTarget({ ...t, display: e.target.value === 'caja' ? 'caja' : 'icono' })} data-testid={`menu-search-display-${item.id}`}>
+                <option value="icono">Ícono (lupa)</option>
+                <option value="caja">Caja para escribir</option>
+              </Select>
+            </Field>
+          )}
           {t.kind === 'externo' && (
             <Field label="Dirección externa" htmlFor={id('url')}>
               <TextInput id={id('url')} type="url" value={t.url} placeholder="https://…" spellCheck={false} onChange={(e) => setTarget({ ...t, url: e.target.value })} aria-invalid={Boolean(error)} data-testid={`menu-url-${item.id}`} />
@@ -349,6 +357,13 @@ function ItemFields({
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {t.kind === 'categoria' && !child && <Checkbox label="Sumar sus subcategorías al submenú" checked={t.withChildren} onChange={(e) => setTarget({ ...t, withChildren: e.target.checked })} />}
         {t.kind === 'externo' && <Checkbox label="Abrir en una pestaña nueva" checked={t.newTab} onChange={(e) => setTarget({ ...t, newTab: e.target.checked })} />}
+        {t.kind === 'buscador' && t.display === 'caja' && (
+          <div className="w-full sm:w-72">
+            <Field label="Texto de ayuda en la caja" htmlFor={id('placeholder')}>
+              <TextInput id={id('placeholder')} value={t.placeholder} maxLength={MENU_LIMITS.placeholder} placeholder="Buscar noticias" onChange={(e) => setTarget({ ...t, placeholder: e.target.value })} data-testid={`menu-search-placeholder-${item.id}`} />
+            </Field>
+          </div>
+        )}
         {fallback && !item.label.trim() && <Badge className="bg-canvas text-ink-secondary ring-line">Usa el nombre: {fallback}</Badge>}
       </div>
       {error ? (

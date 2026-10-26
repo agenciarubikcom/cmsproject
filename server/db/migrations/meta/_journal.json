@@ -50,6 +50,13 @@
       "when": 1793030077821,
       "tag": "0006_vista_previa",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793049551621,
+      "tag": "0007_busqueda",
+      "breakpoints": true
     }
   ]
 }

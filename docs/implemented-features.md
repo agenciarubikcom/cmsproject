@@ -359,6 +359,13 @@ Posiciones publicitarias reutilizables y un objeto **Banner** que las coloca en 
 - Se rechazan snippets con credenciales aparentes.
 - Los permisos son simulados: el control real necesita backend.
 
+## 45. Búsqueda interna y buscador en los menús
+
+- **Contenidos:** busca en el título, la volanta, la bajada, el cuerpo y el SEO, en todos los estados. Con la API usa la búsqueda de texto de PostgreSQL en español, por relevancia («cruceros» encuentra «crucero»).
+- **Sitio:** `/buscar` usa la misma búsqueda, solo con lo publicado.
+- **Menús:** un elemento nuevo, «Buscador» (lupa o caja para escribir), que se inserta en el menú que quieras.
+- **Detalle:** ADR 0032.
+
 ## 44. Vista previa de notas sin publicar con un enlace
 
 - **Desde el editor:** «Enlace de vista previa» crea un enlace para ver la nota en el sitio, con su diseño real, sin publicarla. Lo puede crear quien puede editar la nota.

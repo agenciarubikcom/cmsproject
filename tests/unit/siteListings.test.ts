@@ -1,4 +1,5 @@
-// Listados del sitio (ADR 0030): notas de un tag y de un autor, búsqueda, paginación y direcciones.
+// Listados del sitio (ADR 0030): notas de un tag y de un autor, paginación y direcciones (la búsqueda,
+// en apiSearch.test.ts).
 import { describe, expect, it } from 'vitest'
 import { createDemoContenidos } from '../../src/features/contenidos/mockData'
 import { emptyDoc } from '../../src/features/contenidos/selectors'
@@ -6,7 +7,7 @@ import type { StoredNote } from '../../src/features/contenidos/types'
 import { authorHref, authorSlug, searchHref, tagHref } from '../../src/features/general/site/surface'
 import { validateCategory } from '../../src/features/taxonomy/model'
 import { createDemoTaxonomy } from '../../src/features/taxonomy/demo'
-import { notesForAuthor, notesForTag, pageParam, paginate, searchNotes, searchTerms } from '../../src/site/listings'
+import { notesForAuthor, notesForTag, pageParam, paginate } from '../../src/site/listings'
 
 const note = (id: string, date: string, extra: Partial<StoredNote> = {}): StoredNote => ({ ...(createDemoContenidos().notes[0] as StoredNote), id, slug: id, date, tagIds: [], authorId: 'a1', title: id, volanta: '', copete: '', body: emptyDoc(), ...extra })
 
@@ -25,17 +26,6 @@ describe('listados', () => {
     expect(p).toMatchObject({ page: 3, pages: 3, total: 45 })
     expect(p.items).toEqual([40, 41, 42, 43, 44])
     expect(paginate([], 1).pages).toBe(1)
-  })
-
-  it('búsqueda: todas las palabras, sin acentos, en el cuerpo y en la sección; primero las del título', () => {
-    const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Llegan los cruceros al puerto.' }] }] } as StoredNote['body']
-    const list = [note('en-cuerpo', '2026-03-01', { body }), note('Puerto nuevo', '2026-01-01', { title: 'El puerto crece' }), note('nada', '2026-02-01')]
-    const names = { category: () => 'Economía', tags: () => [], author: () => 'Ana' }
-    expect(searchNotes(list, 'PUERTO', names)).toEqual(['Puerto nuevo', 'en-cuerpo'])
-    expect(searchNotes(list, 'puerto cruceros', names)).toEqual(['en-cuerpo'])
-    expect(searchNotes(list, 'economia', names)).toHaveLength(3)
-    expect(searchNotes(list, 'a', names)).toEqual([])
-    expect(searchTerms('  El  río, el RÍO ')).toEqual(['el', 'rio'])
   })
 })
 

@@ -2,9 +2,12 @@
 // sesión. Etapa 1: medios, usuarios, perfiles, revisión de duplicados, contraseñas y sesiones.
 // Etapa 2: categorías, tags, notas y sus tags. Etapa 3: archivos. Etapa 4: documentos.
 import { sql } from 'drizzle-orm'
-import { boolean, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { boolean, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' })
+
+/** Búsqueda de texto de PostgreSQL (solo se escribe con una expresión generada). */
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' })
 
 export const tenants = pgTable('tenants', {
   id: text('id').primaryKey(),
@@ -176,10 +179,18 @@ export const notes = pgTable(
     data: jsonb('data').notNull(),
     updatedAt: ts('updated_at').notNull(),
     version: integer('version').notNull().default(1),
+    /**
+     * Búsqueda interna (ADR 0032): texto sin acentos y en minúsculas (`noteSearchText`, lo arma la API al
+     * guardar). El título y la volanta pesan más que la bajada, el cuerpo y el SEO.
+     */
+    searchTitle: text('search_title').notNull().default(''),
+    searchBody: text('search_body').notNull().default(''),
+    searchVector: tsvector('search_vector').generatedAlwaysAs(sql`setweight(to_tsvector('spanish', search_title), 'A') || setweight(to_tsvector('spanish', search_body), 'B')`),
   },
   (t) => [
     primaryKey({ columns: [t.tenantId, t.id] }),
     uniqueIndex('notes_tenant_slug_key').on(t.tenantId, t.slug),
+    index('notes_search_idx').using('gin', t.searchVector),
     index('notes_tenant_status_date_idx').on(t.tenantId, t.status, t.date),
     index('notes_tenant_category_idx').on(t.tenantId, t.categoryId),
   ],

@@ -1,7 +1,8 @@
 // Categorías, tags y notas en PostgreSQL (ADR 0023, etapa 2). Siempre por medio (`tenantId`). Cada
 // registro guarda el objeto del panel en `data`; las columnas repiten lo que hace falta para el slug
 // único y las consultas. Los cambios llegan como diferencias con la versión que se editó.
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, ne, sql } from 'drizzle-orm'
+import { noteSearchText } from '../../src/features/contenidos/search'
 import { createDemoContenidos } from '../../src/features/contenidos/mockData'
 import type { StoredNote } from '../../src/features/contenidos/types'
 import { createDemoTaxonomy } from '../../src/features/taxonomy/demo'
@@ -141,7 +142,14 @@ const noteRow = (tenantId: string, n: StoredNote, version: number) => ({
   data: n,
   updatedAt: date(n.updatedAt),
   version,
+  // Búsqueda interna (ADR 0032): la base arma el índice en español con estos textos.
+  ...searchColumns(n),
 })
+
+const searchColumns = (n: StoredNote) => {
+  const t = noteSearchText(n)
+  return { searchTitle: t.title, searchBody: t.body }
+}
 
 async function writeNote(tx: Tx, tenantId: string, n: StoredNote, version: number) {
   const row = noteRow(tenantId, n, version)
@@ -161,6 +169,34 @@ export async function loadNotes(db: Db | Tx, tenantId: string) {
   const rows = await db.select().from(notes).where(eq(notes.tenantId, tenantId))
   const list = rows.map((r) => r.data as StoredNote).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   return { notes: list, versions: Object.fromEntries(rows.map((r) => [r.id, r.version])) as Record<string, number> }
+}
+
+/**
+ * Notas guardadas antes de la búsqueda (ADR 0032): completa su texto de búsqueda. Solo las que no lo
+ * tienen todavía; después de la primera vez no hace nada.
+ */
+export async function fillSearchText(db: Db, tenantId: string) {
+  const missing = await db.select({ id: notes.id, data: notes.data }).from(notes).where(and(eq(notes.tenantId, tenantId), eq(notes.searchTitle, ''), ne(notes.title, '')))
+  for (const r of missing) await db.update(notes).set(searchColumns(r.data as StoredNote)).where(and(eq(notes.tenantId, tenantId), eq(notes.id, r.id)))
+  return missing.length
+}
+
+/**
+ * Búsqueda de texto en español en todas las notas del medio (todos los estados): todas las palabras,
+ * la última también a medio escribir, ordenadas por relevancia (título y volanta pesan más) y fecha.
+ */
+export async function searchNotes(db: Db, tenantId: string, terms: string[], limit = 200): Promise<string[]> {
+  if (terms.length === 0) return []
+  // Las palabras solo tienen letras y números (`searchTerms`): no pueden alterar la consulta.
+  const query = terms.map((w, i) => (i === terms.length - 1 ? `${w}:*` : w)).join(' & ')
+  const q = sql`to_tsquery('spanish', ${query})`
+  const rows = await db
+    .select({ id: notes.id })
+    .from(notes)
+    .where(and(eq(notes.tenantId, tenantId), sql`${notes.searchVector} @@ ${q}`))
+    .orderBy(sql`ts_rank(${notes.searchVector}, ${q}) desc`, sql`${notes.date} desc nulls last`)
+    .limit(limit)
+  return rows.map((r) => r.id)
 }
 
 export async function notesByIds(db: Db | Tx, tenantId: string, ids: string[]) {

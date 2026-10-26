@@ -15,7 +15,8 @@ import { authorHref, authorSlug, searchHref, tagHref, useNoteHref } from '../fea
 import { SiteMenuHeader } from '../features/menus/SiteMenuHeader'
 import { useTaxonomy } from '../features/taxonomy/taxonomyStoreContext'
 import { useUsuarios } from '../features/usuarios/usuariosStoreContext'
-import { MAX_QUERY, notesForAuthor, notesForTag, paginate } from './listings'
+import { MAX_SEARCH } from '../features/contenidos/search'
+import { notesForAuthor, notesForTag, paginate } from './listings'
 import { NotFoundView, SiteFrame } from './pages'
 
 /** Una nota en un listado. */
@@ -164,7 +165,7 @@ export function SearchView({ q, ids, page }: { q: string; ids: string[]; page: n
         <label htmlFor="site-search-q" className="sr-only">
           Buscar
         </label>
-        <input id="site-search-q" name="q" type="search" defaultValue={q} maxLength={MAX_QUERY} placeholder="Buscar noticias" className="min-w-0 flex-1 rounded border border-site-border bg-site-bg px-3 py-2 font-site-body text-site-text" />
+        <input id="site-search-q" name="q" type="search" defaultValue={q} maxLength={MAX_SEARCH} placeholder="Buscar noticias" className="min-w-0 flex-1 rounded border border-site-border bg-site-bg px-3 py-2 font-site-body text-site-text" />
         <button type="submit" className="rounded bg-site-primary px-4 py-2 font-site-meta text-sm font-semibold text-site-bg">
           Buscar
         </button>

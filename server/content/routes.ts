@@ -15,6 +15,7 @@ import type { Db } from '../db/client'
 import { notes as notesTable, noteTags } from '../db/schema'
 import * as users from '../users/repo'
 import * as repo from './repo'
+import { searchTerms } from '../../src/features/contenidos/search'
 import { cleanCategory, cleanTag, noteChangeProblem, noteDataProblem, noteDeleteProblem, taxonomyProblem } from './rules'
 
 export interface SessionLike {
@@ -144,6 +145,19 @@ export function registerContentRoutes(app: FastifyInstance, db: Db, requireSessi
     await repo.ensureTaxonomy(db, s.tenantId)
     await repo.ensureNotes(db, s.tenantId)
     return repo.loadNotes(db, s.tenantId)
+  })
+
+  /**
+   * Búsqueda interna (ADR 0032): ids de las notas que tienen todas las palabras, de la más relevante a
+   * la menos, en todos los estados. Las mismas notas que entrega `GET /api/notes` a la sesión.
+   */
+  app.get('/api/notes/search', async (req, reply) => {
+    const s = await requireSession(req, reply)
+    if (!s) return
+    const q = String((req.query as { q?: unknown } | null)?.q ?? '')
+    await repo.fillSearchText(db, s.tenantId)
+    reply.header('Cache-Control', 'no-store')
+    return { ids: await repo.searchNotes(db, s.tenantId, searchTerms(q)) }
   })
 
   app.patch('/api/notes', { bodyLimit: NOTES_BODY_LIMIT }, async (req, reply) => {

@@ -19,6 +19,7 @@ import { NOTE_STATUS, NOTE_STATUS_ORDER, PAGE_SIZES } from './catalog'
 import { CategorySelect } from '../taxonomy/CategorySelect'
 import { useTaxonomy } from '../taxonomy/taxonomyStoreContext'
 import { useContenidos } from './contenidosStoreContext'
+import { useNoteSearch } from './useNoteSearch'
 import { authorsOf, effectiveStatus, EMPTY_FILTERS, filterNotes, formatDayAndTime, sortNotes, type NoteFilters, type SortDir, type SortKey } from './selectors'
 import type { Note, NoteStatus } from './types'
 import { MediaImg } from '../../components/ui/MediaImg'
@@ -163,14 +164,23 @@ export function ContenidosListPage() {
   const authors = useMemo(() => authorsOf(notes), [notes])
   // Hora de referencia (se actualiza cada minuto): una nota programada pasa a publicada sola.
   const now = useNow()
+  // Búsqueda (ADR 0032): título, volanta, bajada, cuerpo y SEO; con la API, en español y por relevancia.
+  const textSearch = useNoteSearch(filters.query)
+  const byText = useMemo(() => (list: Note[]) => (textSearch.matches ? list.filter(textSearch.matches) : list), [textSearch])
   // Conteo por estado con los demás filtros aplicados (para las pestañas).
   const byStatus = useMemo(() => {
-    const base = filterNotes(notes, filters, now, ['status'])
+    const base = byText(filterNotes(notes, filters, now, ['status', 'query']))
     const counts: Record<NoteStatus | '', number> = { '': base.length, borrador: 0, revision: 0, programada: 0, publicada: 0 }
     for (const n of base) counts[effectiveStatus(n, now)]++
     return counts
-  }, [notes, filters, now])
-  const results = useMemo(() => sortNotes(filterNotes(notes, filters, now), sort, dir), [notes, filters, now, sort, dir])
+  }, [notes, filters, now, byText])
+  // Con una búsqueda y el orden por defecto, de la más relevante a la menos.
+  const byRelevance = Boolean(textSearch.rank) && sort === 'date' && dir === 'desc'
+  const results = useMemo(() => {
+    const found = byText(filterNotes(notes, filters, now, ['query']))
+    const rank = textSearch.rank
+    return byRelevance && rank ? [...found].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0)) : sortNotes(found, sort, dir)
+  }, [notes, filters, now, sort, dir, byText, byRelevance, textSearch.rank])
   const pages = Math.max(1, Math.ceil(results.length / pageSize))
   const current = Math.min(page, pages)
   const visible = results.slice((current - 1) * pageSize, current * pageSize)
@@ -255,8 +265,8 @@ export function ContenidosListPage() {
               type="search"
               value={filters.query}
               onChange={(e) => setFilter('query', e.target.value)}
-              placeholder="Buscar por título"
-              aria-label="Buscar por título"
+              placeholder="Título, texto, bajada…"
+              aria-label="Buscar en las noticias"
               data-testid="list-search"
               className={`${control} h-9 pl-9`}
             />
@@ -410,7 +420,7 @@ export function ContenidosListPage() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-4 py-2.5 text-xs text-ink-secondary">
             <p role="status" data-testid="list-range">
-              {results.length === 0 ? 'Sin resultados' : `Mostrando ${first}–${last} de ${results.length}`}
+              {results.length === 0 ? 'Sin resultados' : `Mostrando ${first}–${last} de ${results.length}${byRelevance ? ' · por relevancia' : ''}`}
             </p>
             <div className="flex items-center gap-3">
               <label className="flex items-center gap-2">

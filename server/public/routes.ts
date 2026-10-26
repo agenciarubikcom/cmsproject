@@ -12,6 +12,7 @@ import * as content from '../content/repo'
 import type { Db } from '../db/client'
 import { loadDocuments } from '../documents/repo'
 import { siteVersion } from './version'
+import { searchTerms } from '../../src/features/contenidos/search'
 import * as mediaRepo from '../media/repo'
 import { defaultTenant, loadUsersData } from '../users/repo'
 
@@ -48,6 +49,21 @@ export function registerPublicRoutes(app: FastifyInstance, db: Db, files: mediaR
   app.get('/api/public/version', async (_req, reply) => {
     reply.header('Cache-Control', 'no-store')
     return { version: await siteVersion(db, tenant.id) }
+  })
+
+  /**
+   * Búsqueda del sitio (ADR 0030 y 0032): la misma búsqueda en español que la del panel, pero solo con lo
+   * publicado a esta hora. Devuelve los ids en orden de relevancia; el sitio ya tiene los datos de cada nota.
+   */
+  app.get('/api/public/search', async (req, reply) => {
+    const q = String((req.query as { q?: unknown } | null)?.q ?? '')
+    await content.ensureNotes(db, tenant.id)
+    await content.fillSearchText(db, tenant.id)
+    const ids = await content.searchNotes(db, tenant.id, searchTerms(q), 500)
+    const found = await content.notesByIds(db, tenant.id, ids)
+    const live = new Set(publicNotes([...found.values()].map((f) => f.note)).map((n) => n.id))
+    reply.header('Cache-Control', 'no-store')
+    return { ids: ids.filter((id) => live.has(id)) }
   })
 
   app.get('/api/public/site', async () => {

@@ -12,6 +12,8 @@ export type MenuTarget =
   | { kind: 'ruta'; path: string }
   /** Dirección http(s) de otro sitio. */
   | { kind: 'externo'; url: string; newTab: boolean }
+  /** Buscador del sitio (ADR 0032): lleva a /buscar. Como ícono (lupa) o como caja para escribir. */
+  | { kind: 'buscador'; display: 'icono' | 'caja'; placeholder: string }
 
 export type MenuTargetKind = MenuTarget['kind']
 
@@ -52,4 +54,6 @@ export interface MenuLinkView {
   external: boolean
   newTab: boolean
   children: MenuLinkView[]
+  /** Solo el buscador: cómo se muestra (el texto, `label`, es su nombre accesible). */
+  search?: { display: 'icono' | 'caja'; placeholder: string }
 }
