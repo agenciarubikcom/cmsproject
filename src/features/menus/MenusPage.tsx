@@ -41,7 +41,8 @@ export function MenusPage() {
   }
 
   return (
-    <div className="flex min-h-full flex-col">
+    // Scroll propio, como las demás pantallas: el área del panel (AppLayout) no lo tiene.
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <PageHeader
         title="Menús"
         description="Menús del sitio con categorías, páginas de Portada y enlaces internos o externos. Elegí cuál usa cada tipo de página."
