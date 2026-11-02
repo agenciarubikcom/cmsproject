@@ -2,9 +2,10 @@
 // grillas, bloques dentro de otras notas), no la nota en sí. Cada campo es opcional: vacío = se usa
 // el de la nota. En Portada, el Título y Copete Portada de un bloque siguen teniendo prioridad.
 //
-// Video: solo YouTube y solo el id (11 caracteres) más opciones; nunca se guarda una URL ni HTML.
-// Se muestra con la técnica “lite” (YouTubeLite): primero una imagen y recién después el reproductor.
-// Puede repetir solo un tramo (`length`, por defecto 30 s): no se reproduce el resto del video.
+// Video: YouTube (solo el id de 11 caracteres más opciones; nunca se guarda la URL ni HTML) o un clip
+// propio: un archivo de la biblioteca (`media:<id>`, MP4/WebM, ADR 0016) o una URL https directa a un
+// archivo de video (.mp4/.webm). El de YouTube se muestra con la técnica “lite” (primero una imagen y
+// recién después el reproductor) y puede repetir solo un tramo (`length`, por defecto 30 s).
 import { isMediaRef } from '../../lib/mediaRef'
 import type { Note } from './types'
 
@@ -60,8 +61,9 @@ export interface NotePromo {
   /** Video de YouTube en loop, sin sonido, en lugar de la imagen. */
   video?: PromoVideo
   /**
-   * Clip de video propio de la biblioteca (`media:<id>`, MP4 o WebM, ADR 0016): de fondo, en loop y sin
-   * sonido, sin cargar nada de YouTube. Excluye a `video` (uno u otro).
+   * Clip de video propio: de fondo, en loop y sin sonido, sin cargar nada de YouTube. Es un archivo de
+   * la biblioteca (`media:<id>`, MP4 o WebM, ADR 0016) o una URL https directa a un archivo de video
+   * (.mp4/.webm). Excluye a `video` (uno u otro).
    */
   clip?: string
   /** Tamaño del título en los bloques. Sin valor, el de cada bloque. */
@@ -127,6 +129,26 @@ function parseStart(t: string): number | undefined {
   return s > 0 ? s : undefined
 }
 
+/** Extensiones de un archivo de video propio (MP4/WebM) servido desde una URL https. */
+const VIDEO_FILE = /\.(mp4|webm)$/i
+
+/**
+ * URL https directa a un archivo de video (.mp4 o .webm) para usarla como clip propio, sin YouTube.
+ * Solo https (en un sitio https un http se bloquearía); se admiten parámetros (por ejemplo, URLs
+ * firmadas). Devuelve la URL normalizada o null si no es una dirección de video válida.
+ */
+export function parseVideoUrl(input: string): string | null {
+  const raw = input.trim()
+  if (!raw) return null
+  let url: URL
+  try {
+    url = new URL(raw)
+  } catch {
+    return null
+  }
+  return url.protocol === 'https:' && VIDEO_FILE.test(url.pathname) ? url.href : null
+}
+
 /**
  * Imagen aceptable: https, data URI de imagen (las de ejemplo son SVG) o archivo de la biblioteca
  * (`media:<id>`). Se muestran solo con <img>, donde un SVG no ejecuta código.
@@ -160,9 +182,11 @@ export function normalizePromo(raw: unknown): NotePromo | undefined {
     if (length !== undefined) video.length = length
     promo.video = video
   }
-  // Clip propio de la biblioteca: si hay los dos (dato alterado), gana el clip, que no depende de YouTube.
-  if (isMediaRef(r.clip)) {
-    promo.clip = r.clip
+  // Clip propio: de la biblioteca (`media:<id>`) o una URL https a un .mp4/.webm. Si hay los dos (dato
+  // alterado), gana el clip, que no depende de YouTube.
+  const clip = isMediaRef(r.clip) ? r.clip : typeof r.clip === 'string' ? parseVideoUrl(r.clip) : null
+  if (clip) {
+    promo.clip = clip
     delete promo.video
   }
   if (isPromoTitleSize(r.titleSize)) promo.titleSize = r.titleSize
@@ -181,7 +205,7 @@ export interface PromoView {
   image: string
   imageAlt: string
   video?: PromoVideo
-  /** Clip de la biblioteca (`media:<id>`). */
+  /** Clip propio: de la biblioteca (`media:<id>`) o una URL https a un archivo de video. */
   clip?: string
   titleSize?: PromoTitleSize
 }

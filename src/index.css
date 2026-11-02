@@ -204,7 +204,7 @@ textarea:focus-visible {
   font-size: 1.1em;
   font-weight: 700;
   line-height: 1.35;
-  margin-top: 1.2em;
+  margin-top: 0;
 }
 .rich-text ul,
 .rich-text ol {
@@ -237,6 +237,13 @@ textarea:focus-visible {
   border-top: 1px solid var(--color-line);
   margin: 1.5em 0;
 }
+.rich-text .rich-media-image,
+.rich-text .rich-social-embed {
+  margin: 1.2em 0;
+}
+.rich-text .rich-media-image figcaption {
+  line-height: 1.45;
+}
 /* Texto de ayuda del editor vacío (extensión Placeholder de TipTap). */
 .rich-text-editor p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
@@ -268,6 +275,10 @@ textarea:focus-visible {
 .rich-text-article h2 {
   font-size: var(--site-h3);
 }
+.rich-text-article .rich-media-image figcaption,
+.rich-text-article .rich-social-embed {
+  color: var(--site-text-secondary);
+}
 
 /*
  * Bloques en grilla de 12 columnas (vista previa del sitio). Cada tarjeta trae sus celdas de
@@ -276,23 +287,28 @@ textarea:focus-visible {
 .block-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-auto-rows: var(--block-row, 44px);
+  grid-auto-rows: var(--block-rows, var(--block-row, 44px));
   gap: var(--block-gap, 12px);
 }
-.block-tile {
+.block-tile,
+.block-cell {
   min-width: 0;
-  overflow: hidden;
   grid-column: calc(var(--m-x) + 1) / span var(--m-w);
   grid-row: calc(var(--m-y) + 1) / span var(--m-h);
 }
+.block-tile {
+  overflow: hidden;
+}
 @media (min-width: 600px) {
-  .block-tile {
+  .block-tile,
+  .block-cell {
     grid-column: calc(var(--t-x) + 1) / span var(--t-w);
     grid-row: calc(var(--t-y) + 1) / span var(--t-h);
   }
 }
 @media (min-width: 1024px) {
-  .block-tile {
+  .block-tile,
+  .block-cell {
     grid-column: calc(var(--d-x) + 1) / span var(--d-w);
     grid-row: calc(var(--d-y) + 1) / span var(--d-h);
   }
@@ -334,11 +350,18 @@ textarea:focus-visible {
 
 /*
  * Fondo a todo el ancho de la pantalla (ADR 0034): la cabecera, el pie, los bloques con color y las regiones
- * «a todo el ancho» pintan su fondo hasta los bordes y su contenido sigue en el contenedor. Una sombra del
- * mismo color (--bleed) recortada arriba y abajo: no mueve nada ni genera scroll horizontal. Solo en el
- * sitio público (.site-root, SiteFrame); en las vistas previas del panel el fondo queda en su lienzo.
+ * «a todo el ancho» pintan su fondo hasta los bordes y su contenido sigue en el contenedor. Además del color
+ * liso, acepta un fondo completo (--bleed-bg), por ejemplo una imagen con degradado. Solo en el sitio
+ * público (.site-root, SiteFrame); en las vistas previas del panel el fondo queda en su lienzo.
  */
 .site-root .site-bleed {
-  box-shadow: 0 0 0 100vmax var(--bleed);
-  clip-path: inset(0 -100vmax);
+  position: relative;
+  isolation: isolate;
+}
+.site-root .site-bleed::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bleed-bg, var(--bleed));
+  z-index: -1;
 }

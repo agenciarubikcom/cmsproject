@@ -153,7 +153,7 @@ function LoadedUsuarios({ initial, children }: { initial: Loaded; children: Reac
       const d = current.current
       const now = new Date().toISOString()
       // Se valida lo que se escribió (la normalización descartaría en silencio un mail inválido).
-      const typed = { ...u, name: u.name.trim(), email: u.email.trim().toLowerCase(), bio: u.bio.trim() }
+      const typed = { ...u, name: u.name.trim(), email: u.email.trim().toLowerCase(), photo: (u.photo ?? '').trim(), photoAlt: (u.photoAlt ?? '').trim(), bio: u.bio.trim() }
       const prev = d.users.find((x) => x.id === typed.id)
       // Sin permiso de administrar usuarios, solo se editan los datos propios (no perfil, estado ni secciones).
       if (!canManage && (!authUser || typed.id !== authUser.id || !prev || prev.role !== typed.role || prev.status !== typed.status || prev.categoryIds.join() !== typed.categoryIds.join())) {

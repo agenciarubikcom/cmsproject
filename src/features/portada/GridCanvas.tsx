@@ -4,7 +4,7 @@
 // React es la fuente de verdad (ADR 0002 y 0004): Gridstack solo maneja el gesto de mover o
 // redimensionar. Al terminar se leen las celdas y se avisa con `onChange`; quien la usa valida y
 // actualiza el estado, y la grilla se vuelve a montar desde ese estado (la key incluye las celdas).
-import { GridStack } from 'gridstack'
+import type { GridStack as GridStackInstance } from 'gridstack'
 import 'gridstack/dist/gridstack.min.css'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { GRID_COLUMNS } from './catalog'
@@ -55,33 +55,42 @@ function GridCanvasInner({ items, selectedId, onSelect, onChange, rowHeight, max
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const grid = GridStack.init(
-      {
-        column: GRID_COLUMNS,
-        cellHeight: rowHeight,
-        margin: MARGIN,
-        mode: 'top',
-        animate: false,
-        minRow,
-        acceptWidgets: false,
-        alwaysShowResizeHandle: true,
-        resizable: { handles: 'e,w,s,se' },
-        draggable: { cancel: 'button, input, select, a' },
-      },
-      el,
-    )
-    if (!grid) return
-    const read = () => new Map(grid.engine.nodes.map((n) => [String(n.id), { x: n.x ?? 0, y: n.y ?? 0, w: n.w ?? 1, h: n.h ?? 1 }]))
-    const track = (_e: Event, item: HTMLElement) => {
-      const n = (item as HTMLElement & { gridstackNode?: { id?: string; x?: number; y?: number; w?: number; h?: number } }).gridstackNode
-      if (n?.id) setLive({ id: String(n.id), cell: { x: n.x ?? 0, y: n.y ?? 0, w: n.w ?? 1, h: n.h ?? 1 } })
-    }
-    grid.on('drag resize', track)
-    grid.on('dragstop resizestop', () => setLive(null))
-    grid.on('change', () => onChangeRef.current(read()))
+    let active = true
+    let grid: GridStackInstance | null = null
+
+    void import('gridstack').then(({ GridStack }) => {
+      if (!active) return
+      grid = GridStack.init(
+        {
+          column: GRID_COLUMNS,
+          cellHeight: rowHeight,
+          margin: MARGIN,
+          mode: 'top',
+          animate: false,
+          minRow,
+          acceptWidgets: false,
+          alwaysShowResizeHandle: true,
+          resizable: { handles: 'e,w,s,se' },
+          draggable: { cancel: 'button, input, select, a' },
+        },
+        el,
+      )
+      if (!grid) return
+      const currentGrid = grid
+      const read = () => new Map(currentGrid.engine.nodes.map((n) => [String(n.id), { x: n.x ?? 0, y: n.y ?? 0, w: n.w ?? 1, h: n.h ?? 1 }]))
+      const track = (_e: Event, item: HTMLElement) => {
+        const n = (item as HTMLElement & { gridstackNode?: { id?: string; x?: number; y?: number; w?: number; h?: number } }).gridstackNode
+        if (n?.id) setLive({ id: String(n.id), cell: { x: n.x ?? 0, y: n.y ?? 0, w: n.w ?? 1, h: n.h ?? 1 } })
+      }
+      currentGrid.on('drag resize', track)
+      currentGrid.on('dragstop resizestop', () => setLive(null))
+      currentGrid.on('change', () => onChangeRef.current(read()))
+    })
+
     return () => {
-      grid.off('drag resize dragstop resizestop change')
-      grid.destroy(false)
+      active = false
+      grid?.off('drag resize dragstop resizestop change')
+      grid?.destroy(false)
     }
   }, [minRow, rowHeight])
 

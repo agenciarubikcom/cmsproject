@@ -5,7 +5,7 @@ import { useContextMenu } from '../ui/useContextMenu'
 import { initialsOf, ROLES } from '../../features/usuarios/model'
 import { useAccess, useAuth } from '../../features/usuarios/usuariosStoreContext'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ALL_MODULES, APP_TAGLINE } from '../../config/navigation'
+import { ALL_MODULES } from '../../config/navigation'
 import { SECTION_META, SECTION_ORDER } from '../../features/general/defaults'
 import { useBanners } from '../../features/banners/bannersStoreContext'
 import { useContenidos } from '../../features/contenidos/contenidosStoreContext'
@@ -32,6 +32,8 @@ function useCrumbs(): Crumb[] {
   const [first, second, third] = pathname.split('/').filter(Boolean)
   const mod = ALL_MODULES.find((m) => m.id === first)
   const crumbs: Crumb[] = [{ label: 'Inicio', to: '/' }]
+  // En /inicio ya estamos en la raíz: no repetir “Inicio” (evita el “Inicio / Inicio”).
+  if (first === 'inicio') return crumbs
   if (first === 'mi-cuenta') crumbs.push({ label: 'Mis datos' })
   if (!mod) return crumbs
   crumbs.push({ label: mod.label, to: mod.path })
@@ -90,10 +92,6 @@ export function Topbar({ onOpenMenu, menuButtonRef, menuOpen = false }: { onOpen
         <Breadcrumbs items={crumbs} />
       </div>
       <div className="flex items-center gap-3">
-        <span className="hidden items-center gap-1.5 text-xs text-ink-secondary xl:inline-flex">
-          <span className="size-1.5 rounded-full bg-warning" aria-hidden />
-          {APP_TAGLINE}
-        </span>
         <SessionMenu />
       </div>
     </header>

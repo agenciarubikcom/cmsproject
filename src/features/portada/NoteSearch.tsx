@@ -142,7 +142,7 @@ export function NoteSearch({ page, action, draggable = false, extra, hint, focus
               className={`group flex gap-2 rounded-md border border-line-soft p-2 hover:border-line ${draggable ? 'cursor-grab active:cursor-grabbing' : ''} ${dragging ? 'opacity-40' : ''}`}
             >
               {draggable && <GripVertical className="mt-0.5 size-4 shrink-0 text-ink-muted group-hover:text-ink-secondary" aria-hidden />}
-              {n.image ? <MediaImg src={n.image} alt="" className="h-10 w-14 shrink-0 rounded object-cover" draggable={false} /> : <span className="h-10 w-14 shrink-0 rounded bg-hover" aria-hidden />}
+              {n.image ? <MediaImg src={n.image} alt="" sizes="56px" className="h-10 w-14 shrink-0 rounded object-cover" draggable={false} /> : <span className="h-10 w-14 shrink-0 rounded bg-hover" aria-hidden />}
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 text-xs leading-snug font-semibold text-ink">{n.title}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-ink-secondary">

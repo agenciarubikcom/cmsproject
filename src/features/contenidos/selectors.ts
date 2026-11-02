@@ -22,6 +22,12 @@ export function hiddenTemplateElements(note: Pick<Note, 'designOverrides'>): str
   return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string').slice(0, 100) : []
 }
 
+/** Foto del autor en esta nota: hereda de la plantilla salvo que haya un override explícito. */
+export function authorPhotoOverride(note: Pick<Note, 'designOverrides'>): 'inherit' | 'show' | 'hide' {
+  const value = note.designOverrides?.authorPhoto
+  return value === 'show' || value === 'hide' ? value : 'inherit'
+}
+
 export function isLive(note: Note, now = Date.now()): boolean {
   return effectiveStatus(note, now) === 'publicada'
 }
@@ -121,6 +127,7 @@ export function formatDayAndTime(iso: string): { day: string; time: string } {
 export function createBlankNote(id: string, nowIso: string, defaults: Partial<Note> = {}): Note {
   return {
     id,
+    contentType: 'articulo',
     volanta: '',
     title: '',
     copete: '',

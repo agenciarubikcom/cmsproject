@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Checkbox, control, Field, Select, TextArea, TextInput } from '../../components/ui/Field'
+import { ImageInput } from '../../components/ui/ImageInput'
 import { Modal } from '../../components/ui/Modal'
 import { Notice } from '../../components/ui/Notice'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -64,7 +65,7 @@ export function UsuariosPage() {
 
   const create = () => {
     const now = new Date().toISOString()
-    setDialog({ type: 'edit', isNew: true, user: { id: uid('usr'), name: '', email: '', role: 'redactor', status: 'activo', categoryIds: [], bio: '', createdAt: now, updatedAt: now } })
+    setDialog({ type: 'edit', isNew: true, user: { id: uid('usr'), name: '', email: '', role: 'redactor', status: 'activo', categoryIds: [], photo: '', photoAlt: '', bio: '', createdAt: now, updatedAt: now } })
   }
 
   return (
@@ -264,7 +265,7 @@ function UserDialog({ initial, isNew, onClose }: { initial: CmsUser; isNew: bool
 
   const save = async () => {
     setBusy(true)
-    const r = await saveUser({ ...u, name: u.name.trim(), email: u.email.trim().toLowerCase(), bio: u.bio.trim() })
+    const r = await saveUser({ ...u, name: u.name.trim(), email: u.email.trim().toLowerCase(), photoAlt: (u.photoAlt ?? '').trim(), bio: u.bio.trim() })
     setBusy(false)
     if (!r.ok) {
       setErrors(r.errors)
@@ -331,6 +332,21 @@ function UserDialog({ initial, isNew, onClose }: { initial: CmsUser; isNew: bool
             </div>
           )}
         </fieldset>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <ImageInput
+            id="user-photo"
+            label="Foto del autor"
+            value={u.photo ?? ''}
+            onChange={(value) => set('photo', value)}
+            rules={{ formats: ['jpeg', 'png', 'webp', 'gif', 'svg'], maxBytes: 2_000_000 }}
+            hint="Opcional. Se puede mostrar en la firma de las notas y en la página pública del autor."
+            previewClass="size-full max-h-full object-cover"
+            replaceLabel="Reemplazar foto"
+          />
+          <Field label="Texto alternativo de la foto" htmlFor="user-photo-alt" error={errors.photoAlt} hint="Opcional. Si lo dejás vacío, se usa el nombre del autor.">
+            <TextInput id="user-photo-alt" value={u.photoAlt ?? ''} maxLength={USER_LIMITS.photoAlt} onChange={(e) => set('photoAlt', e.target.value)} aria-invalid={Boolean(errors.photoAlt)} />
+          </Field>
+        </div>
         <Field label="Descripción" htmlFor="user-bio" error={errors.bio} hint="Opcional. Una línea para la firma (por ejemplo, “Editora de Ciudad”).">
           <TextArea id="user-bio" rows={2} value={u.bio} maxLength={USER_LIMITS.bio} onChange={(e) => set('bio', e.target.value)} />
         </Field>

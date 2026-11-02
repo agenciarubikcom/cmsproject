@@ -6,7 +6,9 @@ import type { CSSProperties } from 'react'
 import { AA_NORMAL, contrastRatio, HEX } from '../../lib/color'
 import { fontStack } from '../general/theme'
 import type { SiteSettings } from '../general/types'
+import type { BlockDesign } from '../portada/types'
 import { ELEMENT_TYPES } from './catalog'
+import { isGridRegion, regionContainers } from './model'
 import type { Breakpoint, ElementStyle, NoteTemplate, PageStyles, RegionStyle } from './types'
 
 export type StyleSource = 'General' | 'Sistema' | 'Plantilla' | 'Región'
@@ -184,14 +186,31 @@ export function contrastIssues(t: NoteTemplate, settings: SiteSettings): Contras
   check(page.textSecondary.value, page.containerBg.value, 'Texto secundario sobre el fondo del contenedor')
   check(page.link.value, page.containerBg.value, 'Enlaces sobre el fondo del contenedor')
   for (const r of t.regions) {
-    const c = resolveRegionColors(page, r.style)
-    if (r.style.bg || r.style.text) check(c.text.value, c.bg.value, `Región “${r.name}”: texto sobre su fondo`, r.id)
-    if (r.style.bg || r.style.textSecondary) check(c.textSecondary.value, c.bg.value, `Región “${r.name}”: texto secundario sobre su fondo`, r.id)
-    for (const col of r.columns)
+    const c = isGridRegion(r) && r.grid ? resolveBlockRegionColors(r.grid.design, page.containerBg.value, page.text.value, page.textSecondary.value) : resolveRegionColors(page, r.style)
+    if (!isGridRegion(r) && (r.style.bg || r.style.text)) check(c.text.value, c.bg.value, `Región “${r.name}”: texto sobre su fondo`, r.id)
+    if (!isGridRegion(r) && (r.style.bg || r.style.textSecondary)) check(c.textSecondary.value, c.bg.value, `Región “${r.name}”: texto secundario sobre su fondo`, r.id)
+    for (const col of regionContainers(r))
       for (const e of col.elements) {
         if (!e.style.bg && !e.style.text) continue
         check(e.style.text ?? c.text.value, e.style.bg ?? c.bg.value, `${ELEMENT_TYPES[e.type].label} (en “${r.name}”): texto sobre su fondo`, e.id)
       }
   }
   return out
+}
+
+function resolveBlockRegionColors(design: BlockDesign, pageBg: string, pageText: string, pageTextSecondary: string) {
+  const background = HEX.test(design.appearance.backgroundColor) ? design.appearance.backgroundColor : pageBg
+  const text =
+    design.appearance.textColorMode === 'manual' && HEX.test(design.appearance.textColor)
+      ? design.appearance.textColor
+      : design.appearance.textColorMode === 'claro'
+        ? '#ffffff'
+        : design.appearance.textColorMode === 'oscuro'
+          ? '#111111'
+          : pageText
+  return {
+    bg: { value: background, from: 'Región' as StyleSource },
+    text: { value: text, from: 'Región' as StyleSource },
+    textSecondary: { value: pageTextSecondary, from: 'Región' as StyleSource },
+  }
 }

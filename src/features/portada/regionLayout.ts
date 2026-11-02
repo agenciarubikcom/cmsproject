@@ -151,6 +151,6 @@ export function freeRegionSpot(regions: RegionLayout[], w: number, h = 1): GridC
 }
 
 /** Ubicación de la región en una grilla CSS de 12 columnas (vista previa y widgets). */
-export function regionStyle(r: RegionLayout): { gridColumn: string; gridRow: string } {
+export function regionStyle(r: Pick<RegionLayout, 'x' | 'y' | 'span' | 'h'>): { gridColumn: string; gridRow: string } {
   return { gridColumn: `${r.x + 1} / span ${r.span}`, gridRow: `${r.y + 1} / span ${r.h}` }
 }

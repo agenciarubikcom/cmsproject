@@ -10,8 +10,11 @@ import type { BlockLayoutConfig, Page, PortadaDoc, PortadaItem, PortadaObject } 
  * v4: bloques en grilla de 12 columnas (PortadaItem.id/layout y Page.blockLayouts).
  * v5: estructura de regiones editable por template (Template.regionLayout).
  * v6: secciones y tags por id de Categorías y Tags (ADR 0012).
+ * v7: los widgets pasan a ser módulos reutilizables (ADR 0021).
+ * v8: el título del encabezado de los bloques en grilla nace oculto.
+ * v9: la cabecera y el pie del sitio se ven salvo que el template los deshabilite.
  */
-export const SCHEMA_VERSION = 7
+export const SCHEMA_VERSION = 9
 
 /** Bloque en grilla de demostración de la Home (también lo agrega la migración v3 → v4). */
 export const DEMO_GRID_OBJECT_ID = 'obj-grilla-home'
@@ -72,6 +75,8 @@ export function createDemoData(): PortadaDoc {
         description: 'Home · Dos columnas',
         plantillaId: 'dos-columnas',
         regionLayout: plantillaLayout('dos-columnas'),
+        showHeader: true,
+        showFooter: true,
         regions: {
           principal: [
             add(obj({ id: 'obj-apertura', name: 'Apertura', type: 'destacado', count: 1, style: 'imagen-grande', showAuthor: true })),
@@ -92,6 +97,8 @@ export function createDemoData(): PortadaDoc {
         description: 'Sección · Tres columnas',
         plantillaId: 'tres-columnas',
         regionLayout: plantillaLayout('tres-columnas'),
+        showHeader: true,
+        showFooter: true,
         regions: {
           principal: [
             add(obj({ id: 'obj-sec-apertura', name: 'Apertura de sección', type: 'destacado', count: 1, style: 'imagen-grande' })),

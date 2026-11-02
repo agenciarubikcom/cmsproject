@@ -5,11 +5,13 @@ import {
   Bold,
   Heading2,
   Heading3,
+  ImagePlus,
   Italic,
   LayoutList,
   Link2,
   List,
   ListOrdered,
+  PlaySquare,
   Minus,
   Pilcrow,
   Quote,
@@ -22,10 +24,16 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { Button } from '../../components/ui/Button'
+import { MediaPicker } from '../archivos/MediaPicker'
+import type { MediaAccept, MediaAsset } from '../archivos/types'
+import { mediaRef } from '../../lib/mediaRef'
 import { EMBED_NODE } from './embeds'
 import { EmbedLabelsContext, type EmbedLabels } from './embedLabelsContext'
 import { NoteEmbedNode } from './embedNode'
 import { normalizeLink } from './links'
+import { RichImageNode, RICH_IMAGE_NODE } from './richImageNode'
+import { SocialEmbedNode, SOCIAL_EMBED_NODE } from './socialEmbedNode'
+import { parseSocialEmbed, socialEmbedLabel } from './socialEmbeds'
 import type { RichTextDoc } from './types'
 
 /** Acciones del editor que se usan desde afuera (panel de bloques insertados). */
@@ -55,6 +63,8 @@ interface RichTextEditorProps {
   /** Solo lectura (sin permiso para editar la nota, ADR 0017). */
   readOnly?: boolean
 }
+
+const IMAGE_ACCEPT: MediaAccept = { kinds: ['image'], formats: ['jpeg', 'png', 'webp', 'gif', 'svg'] }
 
 function EmbedForm({ options, onInsert, onDone }: { options: EmbedInsertOptions; onInsert: (type: string) => void; onDone: () => void }) {
   const [type, setType] = useState(options.types[0]?.value ?? '')
@@ -101,6 +111,52 @@ function ToolButton({ icon: Icon, label, active, disabled, onClick }: { icon: Lu
     >
       <Icon className="size-4" aria-hidden />
     </button>
+  )
+}
+
+function SocialEmbedForm({ onSubmit, onDone }: { onSubmit: (value: string) => boolean; onDone: () => void }) {
+  const [value, setValue] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const parsed = parseSocialEmbed(value)
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!onSubmit(value)) {
+      setError('Pegá una URL o iframe de YouTube, Instagram, TikTok o X.')
+      return
+    }
+    setError(null)
+  }
+  return (
+    <form onSubmit={submit} className="flex flex-wrap items-start gap-2 border-b border-line-soft bg-canvas px-2 py-2" aria-label="Embed social">
+      <div className="min-w-72 flex-1">
+        <textarea
+          autoFocus
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value)
+            if (error) setError(null)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              onDone()
+            }
+          }}
+          placeholder="Pegá la URL o el iframe del post/video"
+          aria-label="URL o iframe del embed social"
+          aria-invalid={Boolean(error)}
+          className="block min-h-24 w-full rounded-md border-0 px-2 py-2 text-sm text-ink ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary focus:outline-none aria-[invalid=true]:ring-danger"
+        />
+        {error ? <p className="mt-1 text-xs text-danger-ink">{error}</p> : parsed ? <p className="mt-1 text-xs text-ink-secondary">Se va a insertar como bloque de {socialEmbedLabel(parsed.provider)}.</p> : null}
+      </div>
+      <Button size="sm" variant="primary" type="submit">
+        Insertar embed
+      </Button>
+      <Button size="sm" onClick={onDone}>
+        Cancelar
+      </Button>
+    </form>
   )
 }
 
@@ -154,6 +210,8 @@ function LinkForm({ editor, onDone }: { editor: Editor; onDone: () => void }) {
 export function RichTextEditor({ id, value, onChange, invalid, describedBy, embeds, apiRef, readOnly = false }: RichTextEditorProps) {
   const [linkOpen, setLinkOpen] = useState(false)
   const [embedOpen, setEmbedOpen] = useState(false)
+  const [socialOpen, setSocialOpen] = useState(false)
+  const [imageOpen, setImageOpen] = useState(false)
   // Último documento emitido: si `value` cambia desde afuera (p. ej. el panel quita una marca), se carga.
   const lastEmitted = useRef<RichTextDoc>(value)
   const editor = useEditor({
@@ -166,6 +224,8 @@ export function RichTextEditor({ id, value, onChange, invalid, describedBy, embe
       }),
       Placeholder.configure({ placeholder: 'Escribí el cuerpo de la noticia…' }),
       NoteEmbedNode,
+      RichImageNode,
+      SocialEmbedNode,
     ],
     content: value,
     editable: !readOnly,
@@ -178,6 +238,18 @@ export function RichTextEditor({ id, value, onChange, invalid, describedBy, embe
         ...(describedBy ? { 'aria-describedby': describedBy } : {}),
         class: 'rich-text rich-text-editor min-h-72 px-4 py-3 focus:outline-none',
         'data-testid': 'body-editor',
+      },
+      handlePaste: (view, event) => {
+        if (readOnly) return false
+        const raw = event.clipboardData?.getData('text/html') || event.clipboardData?.getData('text/plain') || ''
+        const parsed = parseSocialEmbed(raw)
+        if (!parsed) return false
+        const type = view.state.schema.nodes[SOCIAL_EMBED_NODE]
+        if (!type) return false
+        event.preventDefault()
+        const node = type.create({ provider: parsed.provider, url: parsed.url, embedUrl: parsed.embedUrl ?? '' })
+        view.dispatch(view.state.tr.replaceSelectionWith(node).scrollIntoView())
+        return true
       },
     },
     onUpdate: ({ editor: e }) => {
@@ -259,6 +331,17 @@ export function RichTextEditor({ id, value, onChange, invalid, describedBy, embe
 
   if (!editor || !state) return <div className="min-h-80 rounded-md ring-1 ring-line ring-inset" aria-busy="true" />
   const chain = () => editor.chain().focus()
+  const insertImage = (asset: MediaAsset) => {
+    editor.chain().focus().insertContent({ type: RICH_IMAGE_NODE, attrs: { src: mediaRef(asset.id), alt: asset.alt || '' } }).run()
+    setImageOpen(false)
+  }
+  const insertSocial = (raw: string) => {
+    const parsed = parseSocialEmbed(raw)
+    if (!parsed) return false
+    editor.chain().focus().insertContent({ type: SOCIAL_EMBED_NODE, attrs: { provider: parsed.provider, url: parsed.url, embedUrl: parsed.embedUrl ?? '' } }).run()
+    setSocialOpen(false)
+    return true
+  }
 
   return (
     <div className={`overflow-hidden rounded-md bg-white ring-1 ring-inset focus-within:ring-2 focus-within:ring-primary ${invalid ? 'ring-danger' : 'ring-line'}`}>
@@ -278,12 +361,15 @@ export function RichTextEditor({ id, value, onChange, invalid, describedBy, embe
         <ToolButton icon={ListOrdered} label="Lista numerada" active={state.ordered} onClick={() => chain().toggleOrderedList().run()} />
         <ToolButton icon={Quote} label="Cita" active={state.quote} onClick={() => chain().toggleBlockquote().run()} />
         <ToolButton icon={Minus} label="Separador" onClick={() => chain().setHorizontalRule().run()} />
+        <ToolButton icon={ImagePlus} label="Insertar imagen" active={imageOpen} onClick={() => setImageOpen(true)} />
+        <ToolButton icon={PlaySquare} label="Pegar embed de redes" active={socialOpen} onClick={() => setSocialOpen((o) => !o)} />
         {embeds && <ToolButton icon={LayoutList} label="Insertar bloque en el cursor" active={embedOpen} onClick={() => setEmbedOpen((o) => !o)} />}
         <span className="mx-1 h-5 w-px bg-line-soft" aria-hidden />
         <ToolButton icon={Undo2} label="Deshacer (Ctrl+Z)" disabled={!state.canUndo} onClick={() => chain().undo().run()} />
         <ToolButton icon={Redo2} label="Rehacer (Ctrl+Y)" disabled={!state.canRedo} onClick={() => chain().redo().run()} />
       </div>
       {linkOpen && <LinkForm editor={editor} onDone={() => setLinkOpen(false)} />}
+      {socialOpen && <SocialEmbedForm onSubmit={insertSocial} onDone={() => setSocialOpen(false)} />}
       {embeds && embedOpen && (
         <EmbedForm
           options={embeds}
@@ -299,6 +385,7 @@ export function RichTextEditor({ id, value, onChange, invalid, describedBy, embe
       <EmbedLabelsContext.Provider value={{ labels: embeds?.labels ?? new Map(), onOpen: embeds?.onOpen }}>
         <EditorContent editor={editor} />
       </EmbedLabelsContext.Provider>
+      <MediaPicker open={imageOpen} onClose={() => setImageOpen(false)} onPick={insertImage} accept={IMAGE_ACCEPT} title="Insertar imagen en el cuerpo" />
     </div>
   )
 }

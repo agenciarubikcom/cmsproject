@@ -26,5 +26,5 @@ export function MediaImg({ src, alt = '', sizes, loading, ...rest }: ImgHTMLAttr
   const sized = asset && url ? imageSrcSet(url, asset.format, asset.width) : null
   const lazy = loading ?? (STORAGE_MODE === 'public' ? 'lazy' : undefined)
   if (!sized) return <img {...rest} alt={alt} src={url} sizes={sizes} loading={lazy} />
-  return <img {...rest} alt={alt} src={sized.src} srcSet={sized.srcSet} sizes={sizes ?? (lazy === 'lazy' ? 'auto, 100vw' : '100vw')} loading={lazy} width={rest.width ?? (asset?.width || undefined)} height={rest.height ?? (asset?.height || undefined)} />
+  return <img {...rest} alt={alt} src={sized.src} srcSet={sized.srcSet} sizes={sizes ?? (lazy === 'lazy' ? 'auto' : '100vw')} loading={lazy} width={rest.width ?? (asset?.width || undefined)} height={rest.height ?? (asset?.height || undefined)} />
 }

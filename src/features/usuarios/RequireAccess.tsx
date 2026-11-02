@@ -1,8 +1,7 @@
 // Rutas según la sesión simulada (ADR 0017). Sin permiso, la pantalla explica qué falta en lugar de
 // mostrar el módulo. ⚠️ Solo interfaz: el servidor tiene que rechazar las operaciones igual.
 import { ShieldOff } from 'lucide-react'
-import { Link, Navigate, Outlet, useOutletContext } from 'react-router-dom'
-import { ALL_MODULES } from '../../config/navigation'
+import { Link, Outlet, useOutletContext } from 'react-router-dom'
 import { ROLES } from './model'
 import type { PermissionId } from './types'
 import { useAccess } from './usuariosStoreContext'
@@ -34,19 +33,10 @@ export function NoAccess() {
             Volver a mi usuario
           </button>
         )}
-        <Link to="/" className="mt-4 inline-block text-sm font-medium text-primary hover:underline">
+        <Link to="/inicio" className="mt-4 inline-block text-sm font-medium text-primary hover:underline">
           Ir al inicio
         </Link>
       </div>
     </div>
   )
-}
-
-/** Inicio: el primer módulo disponible para la sesión. */
-export function HomeRedirect() {
-  const { can } = useAccess()
-  if (can('portada.editar')) return <Navigate to="/portada/contenido" replace />
-  if (can('portada.estructura')) return <Navigate to="/portada/template" replace />
-  const first = ALL_MODULES.find((m) => m.status === 'disponible' && m.permissions?.some(can))
-  return first ? <Navigate to={first.path} replace /> : <NoAccess />
 }

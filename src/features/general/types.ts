@@ -159,6 +159,20 @@ export interface SiteIntegrations {
   external: IntegrationId[]
 }
 
+export interface RssFeedSettings {
+  /** Si está activo, el feed responde con XML en el sitio público. */
+  enabled: boolean
+  /** Si está activo, el sitemap del feed aparece en `sitemap.xml` y responde con XML. */
+  sitemap: boolean
+}
+
+export interface SiteRssSettings {
+  main: RssFeedSettings
+  sections: RssFeedSettings
+  tags: RssFeedSettings
+  authors: RssFeedSettings
+}
+
 export interface SiteIdentity {
   name: string
   shortName: string
@@ -183,6 +197,7 @@ export interface SiteSettings {
   social: SocialLink[]
   seo: SiteSeo
   integrations: SiteIntegrations
+  rss: SiteRssSettings
 }
 
-export type SettingsSection = keyof Omit<SiteSettings, 'schemaVersion'>
+export type SettingsSection = keyof Omit<SiteSettings, 'schemaVersion' | 'rss'>

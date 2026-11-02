@@ -40,7 +40,7 @@ export type PortadaAction =
   | { type: 'createTemplate'; newId: string; description: string; plantillaId: string }
   | { type: 'duplicateTemplate'; templateId: string; newId: string }
   | { type: 'deleteTemplate'; templateId: string }
-  | { type: 'updateTemplate'; templateId: string; description?: string; plantillaId?: string; pageType?: TemplatePageType }
+  | { type: 'updateTemplate'; templateId: string; description?: string; plantillaId?: string; pageType?: TemplatePageType; showHeader?: boolean; showFooter?: boolean }
   | { type: 'assignTemplate'; pageId: string; templateId: string }
   /** Menú de la página (ADR 0022); vacío = heredar. */
   | { type: 'setPageMenu'; pageId: string; menuId: string }
@@ -303,6 +303,8 @@ export function portadaReducer(data: PortadaData, action: PortadaAction): Portad
         description: action.description,
         plantillaId: action.plantillaId,
         regionLayout,
+        showHeader: true,
+        showFooter: true,
         regions: Object.fromEntries(regionLayout.map((r) => [r.id, []])),
       }
       return { ...data, templates: [...data.templates, template] }
@@ -342,6 +344,8 @@ export function portadaReducer(data: PortadaData, action: PortadaAction): Portad
       return mapTemplate(data, action.templateId, (t) => {
         let next = action.description !== undefined ? { ...t, description: action.description } : t
         if (action.pageType) next = { ...next, pageType: action.pageType }
+        if (action.showHeader !== undefined) next = { ...next, showHeader: action.showHeader }
+        if (action.showFooter !== undefined) next = { ...next, showFooter: action.showFooter }
         if (action.plantillaId && action.plantillaId !== t.plantillaId) next = remapRegions(next, action.plantillaId)
         return next
       })

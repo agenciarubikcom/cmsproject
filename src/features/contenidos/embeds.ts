@@ -44,10 +44,20 @@ export const EMBED_TYPES: Record<NoteEmbedType, { label: string; title: string; 
     help: 'Una posición del módulo Banners. El código no se ejecuta en el panel.',
     selection: () => defaultSelection('automatico', 1),
   },
+  liveblog: {
+    label: 'Liveblog',
+    title: 'Cobertura en vivo',
+    help: 'Timeline de actualizaciones de esta nota, con colores propios y orden cronológico.',
+    selection: () => defaultSelection('automatico', 1),
+  },
 }
 
 export function createEmbed(type: NoteEmbedType, id: string, afterParagraph = 1, placement: NoteEmbedPlacement = 'parrafo'): NoteEmbed {
   return { id, type, title: EMBED_TYPES[type].title, placement, afterParagraph, selection: EMBED_TYPES[type].selection(), pinned: [], positionId: '' }
+}
+
+export function liveblogEmbedId(note: Pick<Note, 'embeds'>): string | null {
+  return normalizeEmbeds(note.embeds).find((embed) => embed.type === 'liveblog')?.id ?? null
 }
 
 /** Bloques guardados normalizados: tipos válidos, ids únicos (sin duplicados al reabrir) y valores completos. */

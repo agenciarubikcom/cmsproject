@@ -20,7 +20,9 @@ export default defineConfig({
   server: { port: 5175, strictPort: true, proxy: api },
   // Dependencias del navegador declaradas de antemano: si Vite las descubre al cargar una página, las
   // reoptimiza y responde «Outdated Optimize Dep» al punto de entrada, y la página no se hidrata.
+  // Ojo con Gridstack: en el sitio público no se usa y su paquete ESM publica imports internos sin
+  // extensión, lo que rompe la resolución SSR nativa de Node si se intenta preoptimizar acá.
   optimizeDeps: {
-    include: ['react', 'react-dom', 'react-dom/client', 'react-router', 'react-router-dom', 'lucide-react', '@tiptap/react', '@tiptap/core', '@tiptap/starter-kit', '@tiptap/extensions', 'gridstack'],
+    include: ['react', 'react-dom', 'react-dom/client', 'react-router', 'react-router-dom', 'lucide-react', '@tiptap/react', '@tiptap/core', '@tiptap/starter-kit', '@tiptap/extensions'],
   },
 })

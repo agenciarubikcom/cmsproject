@@ -55,6 +55,7 @@ describe('vista de una nota en modo automático', () => {
     const html = renderToString(<NoteTemplateView template={template} note={notes[0]} notes={notes} settings={settings} breakpoint="mobile" />)
     expect(html).not.toContain('rb-')
   })
+
 })
 
 describe('módulos por tamaño de pantalla', () => {

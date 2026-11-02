@@ -146,7 +146,7 @@ export function AuthorView({ slug }: { slug: string }) {
   const { users } = useUsuarios()
   const author = users.find((u) => authorSlug(u, users) === slug)
   if (!author) return <NotFoundView />
-  return <ListingTemplatePage kind="autor" info={{ id: author.id, name: author.name, slug, description: author.bio }} testId="site-author" />
+  return <ListingTemplatePage kind="autor" info={{ id: author.id, name: author.name, slug, description: author.bio, image: author.photo, imageAlt: author.photoAlt || `Foto de ${author.name}` }} testId="site-author" />
 }
 
 /** Resultados de una búsqueda: `ids` los calculó el servidor (con el cuerpo de las notas, que no viaja). */

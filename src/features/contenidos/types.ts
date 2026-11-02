@@ -12,6 +12,10 @@ import type { SelectionConfig } from './selection'
  * - publicada: visible en el sitio.
  */
 export type NoteStatus = 'borrador' | 'revision' | 'programada' | 'publicada'
+export type NoteContentType = 'articulo' | 'liveblog'
+export type LiveblogCoverageStatus = 'scheduled' | 'live' | 'paused' | 'finished' | 'archived'
+export type LiveblogEntryStatus = 'draft' | 'published' | 'retracted'
+export type LiveblogKind = 'general' | 'deportivo' | 'evento_virtual'
 
 /** Marca de texto del cuerpo (negrita, enlace…). Formato compatible con TipTap/ProseMirror. */
 export interface RichTextMark {
@@ -34,6 +38,39 @@ export interface RichTextDoc {
   content?: RichTextNode[]
 }
 
+export interface LiveblogPalette {
+  accent: string
+  soft: string
+  text: string
+}
+
+export interface LiveblogEntry {
+  id: string
+  headline: string
+  body: RichTextDoc
+  publishedAt: string
+  updatedAt: string
+  /** Firmas de la actualización; si está vacío, usa la firma general de la nota. */
+  authorIds: string[]
+  /** Compatibilidad con datos anteriores: `normalizeLiveblog` lo migra a `authorIds`. */
+  authorId?: string
+  status: LiveblogEntryStatus
+  pinToTop: boolean
+}
+
+export interface NoteLiveblog {
+  kind: LiveblogKind
+  status: LiveblogCoverageStatus
+  startsAt: string
+  endsAt: string
+  location: string
+  virtualUrl: string
+  homeTeam: string
+  awayTeam: string
+  palette: LiveblogPalette
+  entries: LiveblogEntry[]
+}
+
 export interface NoteSeo {
   /** Meta título. Vacío = se usa el título. */
   title: string
@@ -41,9 +78,28 @@ export interface NoteSeo {
   description: string
 }
 
+/**
+ * Acceso a la nota (spec de usuarios, paywall y suscripciones, §8.1):
+ * - `free`: abierta para cualquiera.
+ * - `registered`: requiere una cuenta de lector con la sesión iniciada.
+ * - `subscription`: requiere una suscripción vigente (si `planId` está vacío, sirve cualquiera).
+ */
+export type NoteAccessType = 'free' | 'registered' | 'subscription'
+
+export interface NoteAccess {
+  type: NoteAccessType
+  /** Plan concreto que da acceso; vacío = cualquier plan vigente. Solo se usa con `subscription`. */
+  planId: string
+  /** Párrafos del cuerpo que se muestran sin acceso (§8.2). Se recortan en el backend (§8.4). */
+  previewParagraphs: number
+  /** Mensaje o llamada a la acción propios del muro (§8.2). Vacío = usa los textos genéricos del aviso. */
+  message: string
+}
+
 /** Noticia. */
 export interface Note {
   id: string
+  contentType: NoteContentType
   /** Volanta (antetítulo). Opcional. */
   volanta: string
   title: string
@@ -98,14 +154,22 @@ export interface Note {
    * título, bajada, volanta, imagen o video propios. Opcional: lo vacío se toma de la nota.
    */
   promo?: NotePromo
+  /** Cobertura en vivo: actualizaciones, estado y colores del timeline. Solo si `contentType` es `liveblog`. */
+  liveblog?: NoteLiveblog
+  /**
+   * Acceso al contenido (ADR 0041). Ausente o `free` = abierta: así quedan las notas anteriores (§8.1).
+   */
+  access?: NoteAccess
 }
 
 export interface NoteDesignOverrides {
   /** Ids de elementos de su plantilla que se ocultan en esta nota. */
   hiddenElements: string[]
+  /** Foto del autor en metadatos: `inherit` usa la plantilla; `show`/`hide` la pisan en esta nota. */
+  authorPhoto?: 'inherit' | 'show' | 'hide'
 }
 
-export type NoteEmbedType = 'relacionadas' | 'seccion' | 'autor' | 'tags' | 'banner'
+export type NoteEmbedType = 'relacionadas' | 'seccion' | 'autor' | 'tags' | 'banner' | 'liveblog'
 
 export type NoteEmbedPlacement = 'parrafo' | 'texto'
 

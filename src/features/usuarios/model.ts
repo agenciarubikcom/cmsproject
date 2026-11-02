@@ -55,6 +55,7 @@ export const PERMISSION_GROUPS: { module: string; permissions: PermissionDef[] }
       { id: 'usuarios.gestionar', label: 'Usuarios y perfiles', help: '' },
       { id: 'sistema.ver', label: 'Estado del sistema', help: 'Base de datos, disco, copias y registro de errores.' },
       { id: 'metricas.ver', label: 'Métricas', help: 'Visitas del sitio y de cada nota.' },
+      { id: 'suscripciones.gestionar', label: 'Suscripciones', help: 'Planes, suscripciones de lectores, pagos y eventos.' },
     ],
   },
 ]
@@ -77,7 +78,7 @@ export const ROLES: Record<RoleId, { label: string; description: string; default
 
 export const STATUS_LABEL: Record<UserStatus, string> = { activo: 'Activo', invitado: 'Invitado', bloqueado: 'Bloqueado' }
 
-export const USER_LIMITS = { name: 80, email: 120, bio: 200 } as const
+export const USER_LIMITS = { name: 80, email: 120, bio: 200, photo: 2048, photoAlt: 150 } as const
 
 export function defaultRoles(): Record<RoleId, PermissionId[]> {
   return Object.fromEntries(ROLE_ORDER.map((r) => [r, [...ROLES[r].defaults]])) as Record<RoleId, PermissionId[]>
@@ -109,6 +110,8 @@ export function normalizeUser(raw: unknown, now: string): CmsUser | null {
     role: ROLE_ORDER.includes(r.role as RoleId) ? (r.role as RoleId) : 'colaborador',
     status: r.status === 'activo' || r.status === 'invitado' || r.status === 'bloqueado' ? r.status : 'activo',
     categoryIds: Array.isArray(r.categoryIds) ? [...new Set(r.categoryIds.filter((c): c is string => typeof c === 'string' && ID.test(c)))].slice(0, 50) : [],
+    photo: str(r.photo, USER_LIMITS.photo),
+    photoAlt: str(r.photoAlt, USER_LIMITS.photoAlt),
     bio: str(r.bio, USER_LIMITS.bio),
     createdAt: typeof r.createdAt === 'string' ? r.createdAt : now,
     updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : now,
@@ -142,7 +145,7 @@ export function normalizeUsers(raw: unknown, now: string): UsersData | null {
   return { schemaVersion: USERS_SCHEMA_VERSION, users, roles, review }
 }
 
-export type UserErrors = Partial<Record<'name' | 'email' | 'role' | 'status' | 'bio', string>>
+export type UserErrors = Partial<Record<'name' | 'email' | 'role' | 'status' | 'bio' | 'photoAlt', string>>
 
 /**
  * Validación de un usuario al guardarlo. `actor` es quien lo edita (sesión simulada):
@@ -161,6 +164,7 @@ export function validateUser(user: CmsUser, all: CmsUser[], actor: CmsUser | nul
     else if (all.some((u) => u.id !== user.id && u.email && u.email.toLowerCase() === user.email.toLowerCase())) e.email = 'Ya hay un usuario con ese mail.'
   } else if (user.status === 'invitado') e.email = 'Para invitar a alguien hace falta su mail.'
   if (user.bio.length > USER_LIMITS.bio) e.bio = `Hasta ${USER_LIMITS.bio} caracteres.`
+  if ((user.photoAlt ?? '').length > USER_LIMITS.photoAlt) e.photoAlt = `Hasta ${USER_LIMITS.photoAlt} caracteres.`
   const actorIsOwner = actor?.role === 'propietario'
   if (!actorIsOwner && (user.role === 'propietario' || prev?.role === 'propietario')) e.role = 'Solo un propietario puede asignar o cambiar el perfil Propietario.'
   if (actor && user.id === actor.id && !canSignIn(user)) e.status = 'No podés bloquear ni quitarte el acceso a vos mismo.'

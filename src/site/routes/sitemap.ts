@@ -1,19 +1,29 @@
-// `sitemap.xml` (ADR 0026 y 0030): Home, páginas de Portada, secciones activas, noticias publicadas y las
-// páginas de tags y autores que tienen noticias.
-import { authorHref, notePath, sectionHref, tagHref } from '../../features/general/site/surface'
-import { notesForAuthor, notesForTag } from '../listings'
-import { siteBase, sitemapXml } from '../seo'
-import { portadaPages, siteData, siteSettings } from '../siteData.server'
+// `sitemap.xml`: índice de mapas del sitio. Siempre incluye el sitemap general y suma los sitemaps de RSS
+// que estén activos, para poder prender y apagar qué se envía a Search Console sin tocar robots.txt.
+import { rssSitemapEnabled, rssSitemapPath, sectionSitemapEntries, tagSitemapEntries, authorSitemapEntries } from '../rss'
+import { noteActivityAt } from '../../features/contenidos/liveblog'
+import { siteBase, sitemapIndexXml } from '../seo'
+import { siteData, siteSettings } from '../siteData.server'
 
 export async function loader() {
   const site = await siteData()
+  const settings = siteSettings()
   const entries = [
-    ...portadaPages().map((p) => ({ path: p.slug === 'home' ? '/' : `/${p.slug}` })),
-    ...site.categories.filter((c) => c.active).map((c) => ({ path: sectionHref(c), lastmod: c.updatedAt })),
-    ...site.notes.map((n) => ({ path: notePath(n, site.categories), lastmod: n.updatedAt || n.date })),
-    // Tags y firmas con noticias publicadas (ADR 0030).
-    ...site.tags.filter((t) => t.active && notesForTag(site.notes, t.id).length > 0).map((t) => ({ path: tagHref(t), lastmod: t.updatedAt })),
-    ...site.users.filter((u) => notesForAuthor(site.notes, u.id).length > 0).map((u) => ({ path: authorHref(u, site.users) })),
+    { path: '/sitemaps/sitio.xml', lastmod: site.generatedAt },
+    ...(rssSitemapEnabled(settings, 'main')
+      ? [
+          {
+            path: rssSitemapPath('main'),
+            lastmod: site.notes
+              .map((note) => noteActivityAt(note))
+              .filter(Boolean)
+              .reduce<string | undefined>((latest, value) => (!latest || Date.parse(value) > Date.parse(latest) ? value : latest), undefined),
+          },
+        ]
+      : []),
+    ...(rssSitemapEnabled(settings, 'sections') && sectionSitemapEntries(site).length > 0 ? [{ path: rssSitemapPath('sections') }] : []),
+    ...(rssSitemapEnabled(settings, 'tags') && tagSitemapEntries(site).length > 0 ? [{ path: rssSitemapPath('tags') }] : []),
+    ...(rssSitemapEnabled(settings, 'authors') && authorSitemapEntries(site).length > 0 ? [{ path: rssSitemapPath('authors') }] : []),
   ]
-  return new Response(sitemapXml(siteBase(siteSettings()), entries), { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=300' } })
+  return new Response(sitemapIndexXml(siteBase(settings), entries), { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=300' } })
 }

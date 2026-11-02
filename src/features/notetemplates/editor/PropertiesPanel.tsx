@@ -1,5 +1,6 @@
 // Panel derecho del editor de plantillas: propiedades de la página, de la región o del elemento
 // seleccionado. Cada cambio pasa por `apply` (una operación pura de model.ts) para tener deshacer.
+import { useState } from 'react'
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from 'lucide-react'
 import { IconButton } from '../../../components/ui/Button'
 import { useConfirm } from '../../../components/ui/confirmContext'
@@ -11,20 +12,22 @@ import { SelectionEditor } from '../../contenidos/SelectionEditor'
 import type { Note } from '../../contenidos/types'
 import { SYSTEM_FONTS } from '../../general/defaults'
 import type { SiteSettings } from '../../general/types'
-import { COLUMN_PRESETS, ELEMENT_TYPES, NEWS_PRESETS, type StyleKey } from '../catalog'
+import { ELEMENT_TYPES, NEWS_PRESETS, type StyleKey } from '../catalog'
 import {
   createRegion,
   duplicateElement,
   duplicateRegion,
   findElement,
-  fitSpans,
+  freeRegionCell,
   insertRegion,
   moveElement,
   moveRegion,
   RANGES,
+  regionContainers,
+  regionsInReadingOrder,
   removeElement,
   removeRegion,
-  setRegionColumns,
+  setRegionCell,
   updateElement,
   updateRegion,
 } from '../model'
@@ -33,6 +36,11 @@ import type { Align, Breakpoint, ElementInstance, ElementStyle, ImageRatio, Imag
 import { InheritColor, InheritNumber, InheritSelect, PanelGroup } from './StyleFields'
 import { useModules } from '../../reutilizables/modulesStoreContext'
 import { PlacementFields, type PlacementValue } from '../../reutilizables/PlacementFields'
+import { BlockDesignPanel, type DesignTab } from '../../portada/BlockDesignPanel'
+import { validateBlockDesign } from '../../portada/blockDesign'
+import { GRID_COLUMNS } from '../../portada/catalog'
+import { REGION_MAX_ROWS } from '../../portada/regionLayout'
+import { usePortada } from '../../portada/portadaStoreContext'
 
 export type Selection = { kind: 'page' } | { kind: 'region'; id: string } | { kind: 'element'; id: string }
 
@@ -46,6 +54,7 @@ interface Ctx {
   sample: Note | null
   makeId: (prefix: string) => string
   isDefault: boolean
+  openGridEditor?: (regionId: string) => void
 }
 
 const ALIGN_OPTIONS: Array<{ value: Align; label: string }> = [
@@ -107,11 +116,16 @@ function PagePanel({ c }: { c: Ctx }) {
         <p className="text-xs text-ink-secondary">Tipo de página: {t.pageType === 'seccion' ? 'sección (categoría)' : 'artículo (nota)'}.</p>
         <Checkbox label={c.isDefault ? 'Activa (la predeterminada siempre lo está)' : t.pageType === 'seccion' ? 'Activa: se puede elegir en las categorías' : 'Activa: se puede elegir en las notas'} checked={t.active} disabled={c.isDefault} onChange={(e) => c.apply((x) => ({ ...x, active: e.target.checked }))} data-testid="pf-active" />
       </PanelGroup>
+      <PanelGroup title="Cabecera y pie del sitio" testId="pg-chrome">
+        <p className="text-[11px] text-ink-secondary">La cabecera y el pie (de General) se muestran siempre, salvo que los deshabilites acá.</p>
+        <Checkbox label="Mostrar cabecera del sitio" checked={t.showHeader} onChange={(e) => c.apply((x) => ({ ...x, showHeader: e.target.checked }))} data-testid="pf-show-header" />
+        <Checkbox label="Mostrar pie del sitio" checked={t.showFooter} onChange={(e) => c.apply((x) => ({ ...x, showFooter: e.target.checked }))} data-testid="pf-show-footer" />
+      </PanelGroup>
       <PanelGroup title="Regiones" testId="pg-regions">
-        <p className="text-[11px] text-ink-secondary">De arriba hacia abajo. Elegí una para editarla (o hacé clic en su etiqueta en el lienzo).</p>
+        <p className="text-[11px] text-ink-secondary">En el orden en que se leen (fila y después columna). Elegí una para editarla (o hacé clic en su etiqueta en el lienzo).</p>
         <ol className="space-y-1">
-          {t.regions.map((r, i) => {
-            const n = r.columns.reduce((sum, col) => sum + col.elements.length, 0)
+          {regionsInReadingOrder(t).map((r, i) => {
+            const n = regionContainers(r).reduce((sum, col) => sum + col.elements.length, 0)
             return (
               <li key={r.id}>
                 <button
@@ -123,8 +137,7 @@ function PagePanel({ c }: { c: Ctx }) {
                   <span className="w-4 text-right text-ink-secondary">{i + 1}</span>
                   <span className="min-w-0 flex-1 truncate font-semibold text-ink">{r.name}</span>
                   <span className="shrink-0 text-ink-secondary">
-                    {r.columns.length > 1 ? `${r.columns.length} col. · ` : ''}
-                    {n} {n === 1 ? 'elemento' : 'elementos'}
+                    {r.grid?.cells.length ?? 0} celdas · {n} {n === 1 ? 'elemento' : 'elementos'}
                   </span>
                 </button>
               </li>
@@ -189,14 +202,19 @@ function PagePanel({ c }: { c: Ctx }) {
 
 function RegionPanel({ c, region }: { c: Ctx; region: TemplateRegion }) {
   const confirm = useConfirm()
+  const { data } = usePortada()
   const page = resolvePage(c.template.styles, c.settings)
   const colors = resolveRegionColors(page, {})
+  const [designTab, setDesignTab] = useState<DesignTab>('encabezado')
+  const [designBp, setDesignBp] = useState<Breakpoint>('desktop')
   const setStyle = <K extends keyof RegionStyle>(key: K, v: RegionStyle[K]) => c.apply((t) => updateRegion(t, region.id, { style: { ...region.style, [key]: v } }), `region-${region.id}-${key}`)
-  const spans = region.columns.map((col) => col.span)
-  const preset = COLUMN_PRESETS.find((p) => p.spans.join() === spans.join())
   const index = c.template.regions.findIndex((r) => r.id === region.id)
-  const count = region.columns.reduce((n, col) => n + col.elements.length, 0)
+  const containers = regionContainers(region)
+  const count = containers.reduce((n, col) => n + col.elements.length, 0)
   const issues = contrastIssues(c.template, c.settings).filter((i) => i.targetId === region.id)
+  const grid = region.grid
+  const isGrid = Boolean(grid)
+  const designErrors = grid ? validateBlockDesign(grid.design, data) : {}
   return (
     <>
       <div className="flex items-center gap-1 px-4 py-2">
@@ -229,61 +247,49 @@ function RegionPanel({ c, region }: { c: Ctx; region: TemplateRegion }) {
         <Field label="Nombre" htmlFor="rf-name" hint="Solo para identificarla en el editor.">
           <TextInput id="rf-name" data-testid="rf-name" value={region.name} maxLength={60} onChange={(e) => c.apply((t) => updateRegion(t, region.id, { name: e.target.value }), `region-${region.id}-name`)} />
         </Field>
-        <Field label="Columnas" htmlFor="rf-columns" hint="Si quitás columnas, sus elementos pasan a la última que queda.">
-          <Select id="rf-columns" data-testid="rf-columns" value={preset?.id ?? 'custom'} onChange={(e) => {
-            const p = COLUMN_PRESETS.find((x) => x.id === e.target.value)
-            if (p) c.apply((t) => setRegionColumns(t, region.id, p.spans, c.makeId))
-          }}>
-            {!preset && <option value="custom">Personalizado ({spans.join(' · ')})</option>}
-            {COLUMN_PRESETS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        {region.columns.length > 1 && (
-          <div>
-            <p className="mb-1 text-xs font-semibold text-ink-2">Ancho de cada columna (de 12)</p>
-            <div className="flex gap-2">
-              {region.columns.map((col, k) => (
-                <TextInput
-                  key={`${col.id}-${col.span}`}
-                  type="number"
-                  min={1}
-                  max={11}
-                  defaultValue={col.span}
-                  aria-label={`Ancho de la columna ${k + 1}`}
-                  data-testid={`rf-span-${k}`}
-                  className="h-9 w-16 text-xs"
-                  onBlur={(e) => {
-                    const v = Math.max(1, Math.min(11, Math.round(e.target.valueAsNumber || col.span)))
-                    if (v === col.span) return
-                    // Las demás columnas reparten el resto en proporción a su ancho actual.
-                    const others = spans.reduce((sum, s, i) => (i === k ? sum : sum + s), 0)
-                    const next = fitSpans(spans.map((s, i) => (i === k ? v : (s * (12 - v)) / others)))
-                    c.apply((t) => setRegionColumns(t, region.id, next, c.makeId))
-                  }}
-                />
-              ))}
-            </div>
+        <div>
+          <p className="mb-1 text-xs font-semibold text-ink-2">Ubicación en la página</p>
+          <p className="mb-2 text-[11px] text-ink-secondary">Grilla de 12 columnas, igual que Portada. En pantallas angostas las regiones se apilan en orden de lectura.</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Ancho (columnas)" htmlFor="rf-w">
+              <TextInput id="rf-w" data-testid="rf-w" type="number" min={1} max={GRID_COLUMNS} value={region.span} onChange={(e) => Number.isInteger(e.target.valueAsNumber) && c.apply((t) => setRegionCell(t, region.id, { w: e.target.valueAsNumber }), `region-${region.id}-w`)} />
+            </Field>
+            <Field label="Alto (filas)" htmlFor="rf-h">
+              <TextInput id="rf-h" data-testid="rf-h" type="number" min={1} max={REGION_MAX_ROWS} value={region.h} onChange={(e) => Number.isInteger(e.target.valueAsNumber) && c.apply((t) => setRegionCell(t, region.id, { h: Math.min(REGION_MAX_ROWS, e.target.valueAsNumber) }), `region-${region.id}-h`)} />
+            </Field>
+            <Field label="Columna" htmlFor="rf-x">
+              <TextInput id="rf-x" data-testid="rf-x" type="number" min={1} max={GRID_COLUMNS - region.span + 1} value={region.x + 1} onChange={(e) => Number.isInteger(e.target.valueAsNumber) && c.apply((t) => setRegionCell(t, region.id, { x: e.target.valueAsNumber - 1 }), `region-${region.id}-x`)} />
+            </Field>
+            <Field label="Fila" htmlFor="rf-y">
+              <TextInput id="rf-y" data-testid="rf-y" type="number" min={1} value={region.y + 1} onChange={(e) => Number.isInteger(e.target.valueAsNumber) && c.apply((t) => setRegionCell(t, region.id, { y: e.target.valueAsNumber - 1 }), `region-${region.id}-y`)} />
+            </Field>
           </div>
+        </div>
+        {grid ? (
+          <div className="flex justify-start">
+            <button
+              type="button"
+              className="text-xs font-semibold text-primary hover:underline"
+              onClick={() => c.openGridEditor?.(region.id)}
+              data-testid="rf-grid-open-editor"
+            >
+              Editar grilla
+            </button>
+          </div>
+        ) : (
+          <p className="text-[11px] text-ink-secondary">Esta región todavía no tiene celdas configuradas.</p>
         )}
-        <Field label="En tablet" htmlFor="rf-tablet">
-          <Select id="rf-tablet" data-testid="rf-tablet" value={region.tablet} onChange={(e) => c.apply((t) => updateRegion(t, region.id, { tablet: e.target.value as TemplateRegion['tablet'] }))}>
-            <option value="columnas">Mantener las columnas</option>
-            <option value="apiladas">Apilar las columnas</option>
-          </Select>
-        </Field>
-        <Field label="Orden al apilar (móvil)" htmlFor="rf-stack" hint="En móvil las columnas siempre se apilan.">
-          <Select id="rf-stack" data-testid="rf-stack" value={region.stackOrder} onChange={(e) => c.apply((t) => updateRegion(t, region.id, { stackOrder: e.target.value as TemplateRegion['stackOrder'] }))}>
-            <option value="normal">Primera columna arriba</option>
-            <option value="invertido">Última columna arriba</option>
-          </Select>
-        </Field>
         <Visibility prefix="rv" hidden={region.hidden} onChange={(h) => c.apply((t) => updateRegion(t, region.id, { hidden: h }))} />
       </PanelGroup>
-      <PanelGroup title="Estilo de la región">
+      <PanelGroup title={isGrid ? 'Fondo y ancho de la región' : 'Estilo de la región'}>
+        {c.template.pageType === 'articulo' && (
+          <Checkbox
+            label="Usar la imagen principal del artículo como fondo"
+            checked={region.style.bgImageFrom === 'imagen-principal'}
+            onChange={(e) => setStyle('bgImageFrom', e.target.checked ? 'imagen-principal' : undefined)}
+            data-testid="rf-bgImageFrom-main"
+          />
+        )}
         <InheritColor id="rf-bg" label="Fondo" value={region.style.bg} inherited={colors.bg} onChange={(v) => setStyle('bg', v)} />
         <InheritColor id="rf-text" label="Texto" value={region.style.text} inherited={colors.text} onChange={(v) => setStyle('text', v)} />
         <InheritColor id="rf-textSecondary" label="Texto secundario" value={region.style.textSecondary} inherited={colors.textSecondary} onChange={(v) => setStyle('textSecondary', v)} />
@@ -297,6 +303,8 @@ function RegionPanel({ c, region }: { c: Ctx; region: TemplateRegion }) {
           <InheritNumber id="rf-paddingX" label="Relleno lateral" value={region.style.paddingX} inherited={{ value: 0, from: 'Sistema' }} range={RANGES.region.paddingX} onChange={(v) => setStyle('paddingX', v)} />
           <InheritNumber id="rf-elementGap" label="Entre elementos" value={region.style.elementGap} inherited={page.elementGap} range={RANGES.region.elementGap} onChange={(v) => setStyle('elementGap', v)} />
         </div>
+        {isGrid && <p className="text-[11px] text-ink-secondary">La grilla interna del bloque se ajusta en las pestañas de Diseño. Acá definís el fondo exterior, la tipografía heredada y cómo ocupa el ancho.</p>}
+        {c.template.pageType === 'articulo' && region.style.bgImageFrom === 'imagen-principal' && <p className="text-[11px] text-ink-secondary">Si la nota no tiene imagen principal, la región usa solo el color de fondo.</p>}
         <Checkbox label="Fondo a todo el ancho de la página" checked={region.style.fullBleed ?? false} onChange={(e) => setStyle('fullBleed', e.target.checked || undefined)} data-testid="rf-fullBleed" />
         <Field label="Ancho del contenido" htmlFor="rf-contentWidth">
           <Select id="rf-contentWidth" data-testid="rf-contentWidth" value={region.style.contentWidth ?? 'contenedor'} onChange={(e) => setStyle('contentWidth', e.target.value === 'completo' ? 'completo' : undefined)}>
@@ -305,14 +313,52 @@ function RegionPanel({ c, region }: { c: Ctx; region: TemplateRegion }) {
           </Select>
         </Field>
       </PanelGroup>
+      {isGrid ? (
+        <>
+          <div className="flex flex-wrap gap-1 border-t border-line-soft px-4 pt-3">
+            {([
+              ['encabezado', 'Encabezado'],
+              ['sponsor', 'Sponsor'],
+              ['diseno', 'Diseño'],
+              ['responsive', 'Responsive'],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={`rounded px-2 py-1 text-xs font-semibold ${designTab === id ? 'bg-primary-soft text-primary' : 'text-ink-secondary hover:bg-hover hover:text-ink'}`}
+                onClick={() => setDesignTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <BlockDesignPanel
+            tab={designTab}
+            design={grid!.design}
+            errors={designErrors}
+            onChange={(next) => c.apply((t) => updateRegion(t, region.id, { grid: { ...grid!, design: next } }), `region-${region.id}-design`)}
+            doc={data}
+            objectName={region.name}
+            siteBackground={c.settings.theme.light.background}
+            dirty={false}
+            onDiscard={() => undefined}
+            config={grid!.config}
+            onMode={(bp, mode) => c.apply((t) => updateRegion(t, region.id, { grid: { ...grid!, config: { ...grid!.config, [bp]: mode } } }), `region-${region.id}-responsive-${bp}`)}
+            bp={designBp}
+            onBreakpoint={setDesignBp}
+            hideFooter
+          />
+        </>
+      ) : null}
       <div className="border-t border-line-soft p-4">
         <button
           type="button"
           className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
           data-testid="region-add-below"
           onClick={() => {
-            const r = createRegion('Región nueva', [12], c.makeId)
-            c.apply((t) => insertRegion(t, index + 1, r))
+            const cell = freeRegionCell(c.template, 12)
+            const r = createRegion('Región nueva', [12], c.makeId, { x: cell.x, y: cell.y, span: cell.w, h: cell.h })
+            c.apply((t) => insertRegion(t, t.regions.length, r))
             c.select({ kind: 'region', id: r.id })
           }}
         >
@@ -331,7 +377,7 @@ function ElementConfigFields({ c, el }: { c: Ctx; el: ElementInstance }) {
   const { options } = useSelectionOptions()
   const cfg = el.config
   const set = (patch: Partial<typeof cfg>, key?: string) => c.apply((t) => updateElement(t, el.id, { config: { ...cfg, ...patch } }), key)
-  const check = (k: 'showSection' | 'showAuthor' | 'showDate' | 'showUpdated' | 'showReading' | 'ruled' | 'showCaption' | 'showCredit' | 'hashPrefix' | 'showDescription' | 'showImage' | 'showSubsections' | 'showPath' | 'includeSubsections' | 'showThumb' | 'showSummary' | 'loadMore', label: string) => (
+  const check = (k: 'showSection' | 'showAuthor' | 'showAuthorName' | 'showAuthorPhoto' | 'showDate' | 'showUpdated' | 'showReading' | 'ruled' | 'showCaption' | 'showCredit' | 'hashPrefix' | 'showDescription' | 'showImage' | 'showSubsections' | 'showPath' | 'includeSubsections' | 'showThumb' | 'showSummary' | 'loadMore' | 'showWhatsapp' | 'showFacebook' | 'showX' | 'showTelegram' | 'showCopy', label: string) => (
     <Checkbox label={label} checked={Boolean(cfg[k])} onChange={(e) => set({ [k]: e.target.checked })} data-testid={`ec-${k}`} />
   )
   switch (el.type) {
@@ -339,6 +385,8 @@ function ElementConfigFields({ c, el }: { c: Ctx; el: ElementInstance }) {
       return (
         <div className="space-y-1.5">
           {check('showAuthor', 'Autor')}
+          {check('showAuthorName', 'Nombre del autor')}
+          {check('showAuthorPhoto', 'Foto del autor')}
           {check('showDate', 'Fecha de publicación')}
           {check('showUpdated', 'Fecha de actualización')}
           {check('showReading', 'Tiempo de lectura')}
@@ -370,7 +418,18 @@ function ElementConfigFields({ c, el }: { c: Ctx; el: ElementInstance }) {
         </>
       )
     case 'tags':
-      return check('hashPrefix', 'Mostrar con #')
+      return <p className="text-xs text-ink-secondary">Se muestra como chips de temas relacionados, sin prefijo.</p>
+    case 'redes':
+      return (
+        <div className="space-y-1.5">
+          <p className="text-xs text-ink-secondary">Iconos para compartir la nota. La dirección se arma con la nota que se está viendo.</p>
+          {check('showWhatsapp', 'WhatsApp')}
+          {check('showFacebook', 'Facebook')}
+          {check('showX', 'X')}
+          {check('showTelegram', 'Telegram')}
+          {check('showCopy', 'Botón “Copiar enlace”')}
+        </div>
+      )
     case 'cabecera-sitio':
       return check('showSection', 'Mostrar la sección debajo del logo')
     case 'seccion-encabezado':
@@ -541,7 +600,7 @@ function ElementPanel({ c, el }: { c: Ctx; el: ElementInstance }) {
   const page = resolvePage(c.template.styles, c.settings)
   const loc = findElement(c.template, el.id)
   if (!loc) return null
-  const columns = c.template.regions.flatMap((r) => r.columns.map((col, k) => ({ id: col.id, label: r.columns.length > 1 ? `${r.name} · columna ${k + 1}` : r.name })))
+  const columns = c.template.regions.flatMap((r) => regionContainers(r).map((col, k) => ({ id: col.id, label: `${r.name} · celda ${k + 1}` })))
   return (
     <>
       <div className="flex items-center gap-1 px-4 py-2">

@@ -53,11 +53,11 @@ export function defaultAppearance(): BlockAppearance {
   }
 }
 
-/** El encabezado predeterminado reproduce el título que ya tenían los bloques (nombre del objeto, en mayúsculas). */
+/** El encabezado predeterminado nace sin título visible; si se quiere, se activa manualmente. */
 export function defaultHeader(): BlockHeader {
   return {
     type: 'titulo',
-    title: { text: '', visible: true, size: 'sm', weight: 700, uppercase: true, colorMode: 'auto', color: NEAR_BLACK },
+    title: { text: '', visible: false, size: 'sm', weight: 700, uppercase: true, colorMode: 'auto', color: NEAR_BLACK },
     logo: { src: '', alt: '', maxWidth: 160, maxHeight: 40 },
     logoPosition: 'antes',
     link: emptyLink(),
@@ -188,7 +188,7 @@ export function normalizeBlockDesign(raw: unknown): BlockDesign {
       type: oneOf(h.type, ['titulo', 'logo', 'titulo-logo', 'ninguno'] as const, d.header.type),
       title: {
         text: str(t.text, '', DESIGN_LIMITS.titleLength),
-        visible: bool(t.visible, true),
+        visible: bool(t.visible, false),
         size: oneOf(t.size, ['sm', 'md', 'lg', 'xl'] as const, d.header.title.size),
         weight: oneOf(t.weight, [400, 500, 600, 700, 800, 900] as const, d.header.title.weight),
         uppercase: bool(t.uppercase, d.header.title.uppercase),

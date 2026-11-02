@@ -16,6 +16,8 @@ interface DemoUser {
   role: RoleId
   status?: UserStatus
   categoryIds?: string[]
+  photo?: string
+  photoAlt?: string
   bio?: string
 }
 
@@ -38,7 +40,7 @@ export function demoAuthorId(name: string): string {
 }
 
 export function createDemoUsers(): CmsUser[] {
-  return DEMO.map((u) => ({ categoryIds: [], status: 'activo', bio: '', ...u, createdAt: DEMO_DATE, updatedAt: DEMO_DATE }))
+  return DEMO.map((u) => ({ categoryIds: [], status: 'activo', photo: '', photoAlt: '', bio: '', ...u, createdAt: DEMO_DATE, updatedAt: DEMO_DATE }))
 }
 
 export function createDemoUsersData(): UsersData {

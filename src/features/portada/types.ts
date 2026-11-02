@@ -127,6 +127,10 @@ export interface Template {
   plantillaId: string
   /** Estructura de regiones del template (desde el esquema 5). Si falta, se usa la de la plantilla. */
   regionLayout?: RegionLayout[]
+  /** Cabecera del sitio (General): se ve salvo que este template la deshabilite (desde el esquema 9). */
+  showHeader?: boolean
+  /** Pie del sitio (General): se ve salvo que este template lo deshabilite (desde el esquema 9). */
+  showFooter?: boolean
   /** regionId -> ids de objetos en orden */
   regions: Record<string, string[]>
 }

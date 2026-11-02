@@ -8,8 +8,10 @@ import { join } from 'node:path'
 import { drizzle } from 'drizzle-orm/pglite'
 import { migrate } from 'drizzle-orm/pglite/migrator'
 import { buildApp } from '../../server/app'
+import { config } from '../../server/config'
 import type { Db } from '../../server/db/client'
 import * as schema from '../../server/db/schema'
+import { SimulatedProvider } from '../../server/pagos/simulado'
 import { MIGRATIONS_DIR } from '../../server/scripts/migrate'
 
 export const ORIGIN = 'http://localhost:5173'
@@ -22,7 +24,8 @@ export async function startTestApi() {
   await migrate(db, { migrationsFolder: MIGRATIONS_DIR })
   // Archivos de la biblioteca en una carpeta temporal propia de cada prueba.
   const mediaDir = mkdtempSync(join(tmpdir(), 'cms-media-'))
-  const app = buildApp(db as unknown as Db, { mediaDir })
+  // Pago simulado: las pruebas nunca salen a la red ni dependen de credenciales reales (§7.2).
+  const app = buildApp(db as unknown as Db, { mediaDir, paymentProvider: new SimulatedProvider(config.siteUrl) })
   await app.ready()
 
   const req = (method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, opts: { body?: unknown; cookie?: string; origin?: string; binary?: Buffer } = {}) =>

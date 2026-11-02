@@ -110,6 +110,7 @@ export const DEMO_NOTES: Note[] = RAW.map((raw, i) => {
   const updated = raw.status === 'programada' ? '2026-10-10T12:00:00-03:00' : raw.date
   return {
     id,
+    contentType: 'articulo',
     volanta: raw.volanta ?? '',
     title: raw.title,
     copete: raw.copete,

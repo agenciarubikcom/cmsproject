@@ -14,17 +14,35 @@ export interface NoteTemplatesRepository {
   clear(): Promise<void>
 }
 
+/**
+ * v5: el título del encabezado de las regiones en grilla nace oculto (Tipo de encabezado). Lo que
+ * quedó visible en plantillas guardadas antes de la v5 se apaga una sola vez; desde el panel se puede
+ * volver a activar.
+ */
+function hideRegionTitles(t: NoteTemplate): NoteTemplate {
+  return {
+    ...t,
+    regions: t.regions.map((r) =>
+      r.grid
+        ? { ...r, grid: { ...r.grid, design: { ...r.grid.design, header: { ...r.grid.design.header, title: { ...r.grid.design.header.title, visible: false } } } } }
+        : r,
+    ),
+  }
+}
+
 /** Lista guardada normalizada: plantillas válidas, ids únicos y una predeterminada que existe. */
 export function normalizeTemplatesData(raw: unknown, now: string): NoteTemplatesData | null {
   const r = raw && typeof raw === 'object' ? (raw as Partial<NoteTemplatesData>) : null
   if (!r || !Array.isArray(r.templates)) return null
+  // Sin versión guardada se asume anterior a la actual: los títulos se apagan igual.
+  const legacy = typeof r.schemaVersion !== 'number' || r.schemaVersion < NOTE_TEMPLATES_SCHEMA_VERSION
   const seen = new Set<string>()
   const templates: NoteTemplate[] = []
   for (const item of r.templates) {
     const t = normalizeTemplate(item, now)
     if (!t || seen.has(t.id)) continue
     seen.add(t.id)
-    templates.push(t)
+    templates.push(legacy ? hideRegionTitles(t) : t)
   }
   const notes = templates.filter((t) => t.pageType === 'articulo')
   if (notes.length === 0) return null

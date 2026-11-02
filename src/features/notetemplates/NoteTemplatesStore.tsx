@@ -97,11 +97,15 @@ function LoadedTemplates({ initial, children }: { initial: NoteTemplatesLoadResu
       const { createElement, createRegion } = await ops()
       const now = new Date().toISOString()
       const section = pageType === 'seccion'
-      const r1 = createRegion(section ? 'Encabezado' : 'Titular', [12], uid)
-      const r2 = createRegion(section ? 'Noticias' : 'Cuerpo', [12], uid)
-      r1.columns[0].elements = section ? [createElement('seccion-encabezado', uid('el'))] : [createElement('titulo', uid('el')), createElement('bajada', uid('el')), createElement('metadatos', uid('el'))]
-      r2.columns[0].elements = [createElement(section ? 'seccion-listado' : 'cuerpo', uid('el'))]
-      const t: NoteTemplate = { id: uid(section ? 'st' : 'nt'), name: name.trim().slice(0, 80) || 'Plantilla nueva', description: '', pageType, active: true, regions: [r1, r2], styles: {}, createdAt: now, updatedAt: now }
+      const r1 = createRegion(section ? 'Encabezado' : 'Titular', [12], uid, { y: 0 })
+      const r2 = createRegion(section ? 'Noticias' : 'Cuerpo', [12], uid, { y: 1 })
+      const firstRegionElements = section ? [createElement('seccion-encabezado', uid('el'))] : [createElement('titulo', uid('el')), createElement('bajada', uid('el')), createElement('metadatos', uid('el'))]
+      const secondRegionElements = [createElement(section ? 'seccion-listado' : 'cuerpo', uid('el'))]
+      if (r1.columns[0]) r1.columns[0].elements = firstRegionElements
+      if (r2.columns[0]) r2.columns[0].elements = secondRegionElements
+      if (r1.grid?.cells[0]) r1.grid.cells[0].elements = structuredClone(firstRegionElements)
+      if (r2.grid?.cells[0]) r2.grid.cells[0].elements = structuredClone(secondRegionElements)
+      const t: NoteTemplate = { id: uid(section ? 'st' : 'nt'), name: name.trim().slice(0, 80) || 'Plantilla nueva', description: '', pageType, active: true, showHeader: true, showFooter: true, regions: [r1, r2], styles: {}, createdAt: now, updatedAt: now }
       return (await commit({ ...current.current, templates: [...current.current.templates, t] })) ? t : null
     },
     [commit],

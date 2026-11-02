@@ -2,7 +2,7 @@
 // datos guardados y noticias de la sección.
 import { describe, expect, it } from 'vitest'
 import type { Note } from '../../src/features/contenidos/types'
-import { normalizeTemplate, resolveSectionTemplate } from '../../src/features/notetemplates/model'
+import { normalizeTemplate, regionElements, resolveSectionTemplate } from '../../src/features/notetemplates/model'
 import { createDemoNoteTemplates, createPresetTemplates } from '../../src/features/notetemplates/presets'
 import { sectionListNotes, sectionSubject } from '../../src/features/notetemplates/section'
 import { normalizeTemplatesData } from '../../src/features/notetemplates/storage'
@@ -43,9 +43,9 @@ describe('plantilla de cada sección', () => {
 describe('plantillas de sección guardadas', () => {
   it('una plantilla de sección no admite elementos de nota (y una de nota, no los de sección)', () => {
     const raw = { ...tpl('st-estandar'), regions: [{ id: 'r', columns: [{ id: 'c', span: 12, elements: [{ id: 'a', type: 'cuerpo' }, { id: 'b', type: 'seccion-listado' }, { id: 'c2', type: 'banner' }] }] }] }
-    expect(normalizeTemplate(raw, NOW)!.regions[0].columns[0].elements.map((e) => e.type)).toEqual(['seccion-listado', 'banner'])
+    expect(regionElements(normalizeTemplate(raw, NOW)!.regions[0]).map((e) => e.type)).toEqual(['seccion-listado', 'banner'])
     const note = normalizeTemplate({ ...raw, pageType: 'articulo' }, NOW)!
-    expect(note.regions[0].columns[0].elements.map((e) => e.type)).toEqual(['cuerpo', 'banner'])
+    expect(regionElements(note.regions[0]).map((e) => e.type)).toEqual(['cuerpo', 'banner'])
   })
   it('lo guardado antes (v2, sin secciones) suma las plantillas de sección sin tocar las de nota', () => {
     const v2 = { schemaVersion: 2, templates: createPresetTemplates(NOW), defaultId: 'nt-lateral' }

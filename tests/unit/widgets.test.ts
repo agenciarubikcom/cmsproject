@@ -71,13 +71,13 @@ describe('migración de arranque', () => {
   const env = (data: unknown) => JSON.stringify({ tenantId: 'tenant-demo', savedAt: NOW, data })
   const read = (key: string) => JSON.parse(mem.get(key)!).data
   beforeEach(() => mem.clear())
-  it('guarda los módulos convertidos, deja Portada en v7 sin widgets y hace copia previa; es idempotente', () => {
+  it('guarda los módulos convertidos, deja Portada al día sin widgets y hace copia previa; es idempotente', () => {
     mem.set(STORAGE_KEYS.portada, env(v6Doc()))
     mem.set(STORAGE_KEYS.modulos, env({ schemaVersion: 1, modules: [], placements: [] }))
     const r = runWidgetsMigration(NOW)
     expect([r.converted, r.errors]).toEqual([['Especial Deportes'], []])
     const p = read(STORAGE_KEYS.portada)
-    expect([p.schemaVersion, 'pendingModules' in p, p.pages.some((x: any) => x.kind === 'widget')]).toEqual([7, false, false])
+    expect([p.schemaVersion, 'pendingModules' in p, p.pages.some((x: any) => x.kind === 'widget')]).toEqual([9, false, false])
     expect(read(STORAGE_KEYS.modulos).modules.map((m: any) => m.id)).toEqual([moduleIdForWidget('wdg-deportes')])
     expect([...mem.keys()].filter((k) => k.includes('respaldo') || k.includes('backup') || k.includes('cuarentena')).length).toBeGreaterThan(0)
     const again = runWidgetsMigration(NOW)

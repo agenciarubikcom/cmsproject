@@ -24,6 +24,7 @@ export type PermissionId =
   | 'usuarios.gestionar'
   | 'sistema.ver'
   | 'metricas.ver'
+  | 'suscripciones.gestionar'
 
 /** Perfiles fijos (los previstos en domain/index.ts). Sus permisos se pueden ajustar, salvo Propietario. */
 export type RoleId = 'propietario' | 'administrador' | 'editor' | 'redactor' | 'colaborador'
@@ -39,6 +40,10 @@ export interface CmsUser {
   status: UserStatus
   /** Secciones donde puede trabajar (ids de categoría, con sus subcategorías). Vacío = todas. */
   categoryIds: string[]
+  /** Foto opcional para la firma y la página pública del autor. */
+  photo?: string
+  /** Texto alternativo de la foto del autor. */
+  photoAlt?: string
   /** Descripción breve para la firma (opcional). */
   bio: string
   createdAt: string

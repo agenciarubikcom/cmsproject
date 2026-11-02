@@ -9,6 +9,7 @@ import { useNoteHref, useSiteSurface } from '../general/site/surface'
 import { useBanners } from '../banners/bannersStoreContext'
 import { bannerRenderState } from '../banners/render'
 import { embedResult } from './embeds'
+import { LiveblogEmbedView } from './LiveblogEmbedView'
 import { formatDateTime } from './selectors'
 import type { Note, NoteEmbed } from './types'
 
@@ -43,6 +44,7 @@ export function NoteEmbedView({ embed, note, notes }: { embed: NoteEmbed; note: 
   const { isPublic } = useSiteSurface()
   const noteHref = useNoteHref()
   if (embed.type === 'banner') return <EmbedBanner id={embed.id} positionId={embed.positionId} />
+  if (embed.type === 'liveblog') return <LiveblogEmbedView note={note} editor={!isPublic} />
   const { items } = embedResult(embed, note, notes)
   return (
     <aside className="not-prose my-8 border-t-2 border-site-text pt-4 pb-1" data-testid={`embed-${embed.id}`} data-embed-type={embed.type} aria-label={embed.title || 'Bloque'}>

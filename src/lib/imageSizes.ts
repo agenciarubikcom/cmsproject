@@ -2,7 +2,7 @@
 // pide (`?w=`) y el navegador elige el que necesita con `srcset`. Los comparten el panel, el sitio y la API.
 
 /** Anchos que se generan. */
-export const IMAGE_WIDTHS = [320, 640, 960, 1280, 1920] as const
+export const IMAGE_WIDTHS = [150, 320, 640, 960, 1280, 1920] as const
 
 /** Formatos que se achican (fotos); los SVG, GIF y videos se sirven como se subieron. */
 export const RESIZABLE_FORMATS: ReadonlySet<string> = new Set(['jpeg', 'png', 'webp'])

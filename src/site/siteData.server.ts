@@ -2,6 +2,7 @@
 // publicado de la API interna y lo guarda hasta que cambia su versión (ADR 0029), y
 // resuelve, con los mismos repositorios del panel, lo que cada ruta necesita para responder 404 o redirigir.
 import { emptyDoc } from '../features/contenidos/selectors'
+import type { NoteContent } from '../features/contenidos/paywall'
 import { loadPortadaNow } from '../features/portada/storage'
 import { getPortalPages } from '../features/portada/selectors'
 import { fetchPublicSite, installPublicSite, type PublicSiteData } from '../lib/publicSite'
@@ -51,6 +52,23 @@ export async function siteData(): Promise<PublicSiteData> {
   const data = await cache!.data
   installPublicSite(data)
   return data
+}
+
+/**
+ * El contenido de una nota (§8.4): lo pide a la API y le reenvía la cookie del lector, para que el
+ * paywall decida con su derecho local. Devuelve null si la API no responde: la nota se dibuja entonces
+ * solo con sus metadatos, sin caer la página.
+ */
+export async function fetchNoteContent(slug: string, cookie: string | null): Promise<NoteContent | null> {
+  try {
+    const res = await fetch(`${API_URL}/api/public/notes/${encodeURIComponent(slug)}`, {
+      headers: { Accept: 'application/json', ...(cookie ? { cookie } : {}) },
+    })
+    if (!res.ok) return null
+    return (await res.json()) as NoteContent
+  } catch {
+    return null
+  }
 }
 
 const browserCopies = new WeakMap<PublicSiteData, PublicSiteData>()

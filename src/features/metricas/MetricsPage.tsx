@@ -5,34 +5,19 @@ import { Link } from 'react-router-dom'
 import { Notice } from '../../components/ui/Notice'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { surfaceClass, tabClass } from '../../components/ui/uiStyles'
-import { api, STORAGE_MODE } from '../../lib/api'
+import { STORAGE_MODE } from '../../lib/api'
 import { useContenidos } from '../contenidos/contenidosStoreContext'
+import { fetchMetricsSummary, metricsDayLabel, metricsNumber, type MetricsRange as Range, type MetricsSummary as Summary } from './summary'
 import { useTaxonomy } from '../taxonomy/taxonomyStoreContext'
-
-type Range = 7 | 30 | 90
-
-interface Summary {
-  from: string
-  to: string
-  totals: { views: number; visitors: number; entries: number }
-  byDay: { day: string; views: number; visitors: number }[]
-  topNotes: { noteId: string; views: number }[]
-  topSections: { categoryId: string; views: number }[]
-  referrers: { referrer: 'buscadores' | 'redes' | 'directo' | 'interno' | 'otros'; views: number }[]
-  devices: { device: 'celular' | 'tablet' | 'escritorio'; views: number }[]
-}
 
 const REFERRER: Record<Summary['referrers'][number]['referrer'], string> = { buscadores: 'Buscadores', redes: 'Redes sociales', directo: 'Directo', otros: 'Otros sitios', interno: 'Desde el propio sitio' }
 const DEVICE: Record<Summary['devices'][number]['device'], string> = { celular: 'Celular', tablet: 'Tablet', escritorio: 'Escritorio' }
-
-const number = (n: number) => n.toLocaleString('es')
-const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('es-UY', { day: '2-digit', month: 'short', timeZone: 'UTC' })
 
 function Kpi({ label, value, hint }: { label: string; value: number; hint: string }) {
   return (
     <section className={`${surfaceClass} p-4`} aria-label={label}>
       <p className="text-xs font-semibold text-ink-2">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-ink tabular-nums">{number(value)}</p>
+      <p className="mt-1 text-2xl font-semibold text-ink tabular-nums">{metricsNumber(value)}</p>
       <p className="mt-1 text-xs text-ink-secondary">{hint}</p>
     </section>
   )
@@ -54,7 +39,7 @@ function Ranking({ title, rows, empty }: { title: string; rows: { key: string; l
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="min-w-0 truncate text-ink-2">{r.label}</span>
                 <span className="shrink-0 text-xs text-ink-secondary tabular-nums">
-                  {number(r.views)} · {Math.round((r.views / Math.max(1, total)) * 100)} %
+                  {metricsNumber(r.views)} · {Math.round((r.views / Math.max(1, total)) * 100)} %
                 </span>
               </div>
               <div className="mt-1 h-1.5 rounded-full bg-line-soft" aria-hidden>
@@ -77,7 +62,7 @@ function DayChart({ days }: { days: Summary['byDay'] }) {
       <h2 className="mb-3 text-sm font-semibold text-ink">Páginas vistas por día</h2>
       <div className="flex h-40 items-end gap-px" aria-hidden data-testid="metrics-chart">
         {days.map((d) => (
-          <div key={d.day} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${dayLabel(d.day)}: ${number(d.views)} páginas vistas · ${number(d.visitors)} visitantes`}>
+          <div key={d.day} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${metricsDayLabel(d.day)}: ${metricsNumber(d.views)} páginas vistas · ${metricsNumber(d.visitors)} visitantes`}>
             <div className="rounded-t-sm bg-ink-2" style={{ height: `${(d.views / max) * 100}%`, minHeight: d.views ? 2 : 0 }} />
           </div>
         ))}
@@ -85,7 +70,7 @@ function DayChart({ days }: { days: Summary['byDay'] }) {
       <div className="mt-1 flex gap-px text-2xs text-ink-secondary" aria-hidden>
         {days.map((d, i) => (
           <span key={d.day} className="min-w-0 flex-1 overflow-visible whitespace-nowrap">
-            {i % every === 0 ? dayLabel(d.day) : ''}
+            {i % every === 0 ? metricsDayLabel(d.day) : ''}
           </span>
         ))}
       </div>
@@ -101,7 +86,7 @@ function DayChart({ days }: { days: Summary['byDay'] }) {
         <tbody>
           {days.map((d) => (
             <tr key={d.day}>
-              <td>{dayLabel(d.day)}</td>
+              <td>{metricsDayLabel(d.day)}</td>
               <td>{d.views}</td>
               <td>{d.visitors}</td>
             </tr>
@@ -121,7 +106,7 @@ export function MetricsPage() {
   useEffect(() => {
     if (STORAGE_MODE !== 'api') return
     let alive = true
-    void api<Summary>('GET', `/api/metrics?dias=${range}`).then((r) => {
+    void fetchMetricsSummary(range).then((r) => {
       if (alive) setResult(r.ok ? { range, data: r.data } : { range, error: r.error })
     })
     return () => {

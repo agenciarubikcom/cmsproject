@@ -2,7 +2,7 @@
 // nota (ADR 0010) o de sección (ADR 0020). Es el mismo editor: cambian el catálogo y el ejemplo.
 // Tres zonas: catálogo de elementos, lienzo (la misma vista que el lector, con marcos de edición) y
 // propiedades. El borrador vive acá con deshacer/rehacer; se guarda al confirmar.
-import { AlertTriangle, ArrowLeft, Copy, Eye, Monitor, Pencil, Plus, Redo2, Save, Smartphone, Tablet, Undo2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Copy, Eye, LayoutPanelTop, Monitor, Pencil, Plus, Redo2, Save, Smartphone, Tablet, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { Link, Navigate, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { Button, IconButton } from '../../components/ui/Button'
@@ -24,13 +24,22 @@ import type { Category } from '../taxonomy/types'
 import { sectionSubject, templateEditorPath } from './section'
 import { historyReducer, initHistory } from './editor/history'
 import { PropertiesPanel, type Selection } from './editor/PropertiesPanel'
-import { canonicalJson, createElement, createRegion, findElement, insertElement, insertRegion, moveElement, removeElement } from './model'
+import { NoteStructureEditor } from './editor/NoteStructureEditor'
+import { addRegionGridCell, canonicalJson, createElement, createRegion, findElement, freeRegionCell, insertElement, insertRegion, moveElement, regionContainers, removeElement, setRegionGridCells, updateRegion } from './model'
 import { useNoteTemplates } from './noteTemplatesStoreContext'
 import { NoteTemplateView, type TemplateEditorHooks } from './NoteTemplateView'
 import type { Breakpoint, NoteTemplate } from './types'
 import { useModules } from '../reutilizables/modulesStoreContext'
 import { noteTemplateAnchors } from '../reutilizables/sync'
 import { validateTemplate, type TemplateIssue } from './validation'
+import { BlockFrame } from '../portada/BlockFrame'
+import { compactCells, effectiveLayout, validateCells, type CellEntry } from '../portada/blockLayout'
+import { BREAKPOINTS as GRID_BREAKPOINTS, GRID_COLUMNS, GRID_MAX_ROWS, RESPONSIVE_MODES } from '../portada/catalog'
+import { GridCanvas } from '../portada/GridCanvas'
+import { GridCellsView, type GridCellEntry } from '../portada/BlockGridView'
+import { LAYOUT_ROW_HEIGHT } from '../portada/LayoutGrid'
+import type { GridCell, ResponsiveMode } from '../portada/types'
+import { usePortada } from '../portada/portadaStoreContext'
 
 type Drag = { kind: 'new'; entry: CatalogEntry } | { kind: 'move'; id: string }
 const BP_ICON: Record<Breakpoint, typeof Monitor> = { desktop: Monitor, tablet: Tablet, mobile: Smartphone }
@@ -74,6 +83,7 @@ export function NoteTemplateEditorPage({ kind = 'articulo' }: { kind?: NoteTempl
 
 function Editor({ saved }: { saved: NoteTemplate }) {
   const { saveTemplate, duplicateTemplate, defaultId, defaultSectionId } = useNoteTemplates()
+  const { data: portadaDoc } = usePortada()
   const { notes } = useContenidos()
   const { categories } = useTaxonomy()
   const isSection = saved.pageType === 'seccion'
@@ -94,6 +104,8 @@ function Editor({ saved }: { saved: NoteTemplate }) {
   const [selection, setSelection] = useState<Selection>({ kind: 'page' })
   const [view, setView] = useState<'editar' | 'vista-previa'>('editar')
   const [bp, setBp] = useState<Breakpoint>('desktop')
+  const [gridEditorRegionId, setGridEditorRegionId] = useState<string | null>(null)
+  const [structureOpen, setStructureOpen] = useState(false)
   const [sampleId, setSampleId] = useState(() => pickSample(notes)?.id ?? '')
   const sample = notes.find((n) => n.id === sampleId) ?? pickSample(notes)
   const [issuesOpen, setIssuesOpen] = useState<null | 'review' | 'save'>(null)
@@ -114,6 +126,12 @@ function Editor({ saved }: { saved: NoteTemplate }) {
   // La selección puede quedar apuntando a algo que se deshizo o se borró.
   const current: Selection =
     selection.kind === 'element' && !findElement(draft, selection.id) ? { kind: 'page' } : selection.kind === 'region' && !draft.regions.some((r) => r.id === selection.id) ? { kind: 'page' } : selection
+  const selectedRegion = current.kind === 'region' ? draft.regions.find((r) => r.id === current.id) : undefined
+  const editedGridRegion = gridEditorRegionId ? draft.regions.find((r) => r.id === gridEditorRegionId && r.grid) : undefined
+
+  useEffect(() => {
+    if (gridEditorRegionId && !editedGridRegion) setGridEditorRegionId(null)
+  }, [gridEditorRegionId, editedGridRegion])
 
   // ----- Guardar / salir -----
   const doSave = async () => {
@@ -169,20 +187,23 @@ function Editor({ saved }: { saved: NoteTemplate }) {
       const loc = findElement(draft, current.id)
       if (loc) target = { columnId: loc.column.id, index: loc.index + 1 }
     } else if (current.kind === 'region') {
-      const col = draft.regions.find((r) => r.id === current.id)?.columns[0]
-      if (col) target = { columnId: col.id, index: col.elements.length }
+      const col = draft.regions.find((r) => r.id === current.id)
+      const first = col ? regionContainers(col)[0] : undefined
+      if (first) target = { columnId: first.id, index: first.elements.length }
     }
     const el = createElement(entry.type, uid('el'), entry.preset)
     if (!target) {
       const last = draft.regions[draft.regions.length - 1]
-      if (last) target = { columnId: last.columns[0].id, index: last.columns[0].elements.length }
+      const first = last ? regionContainers(last)[0] : undefined
+      if (first) target = { columnId: first.id, index: first.elements.length }
     }
     if (target) {
       const t = target
       apply((x) => insertElement(x, t.columnId, t.index, el))
     } else {
       const r = createRegion('Región nueva', [12], uid)
-      r.columns[0].elements = [el]
+      if (r.columns[0]) r.columns[0].elements = [el]
+      if (r.grid?.cells[0]) r.grid.cells[0].elements = [el]
       apply((x) => insertRegion(x, 0, r))
     }
     setSelection({ kind: 'element', id: el.id })
@@ -348,7 +369,7 @@ function Editor({ saved }: { saved: NoteTemplate }) {
     </div>
   )
 
-  const ctx = { template: draft, apply, select: setSelection, settings, positions, notes, sample, makeId: uid, isDefault }
+  const ctx = { template: draft, apply, select: setSelection, settings, positions, notes, sample, makeId: uid, isDefault, openGridEditor: (regionId: string) => setGridEditorRegionId(regionId) }
   /** Página de ejemplo: la nota o la sección elegidas abajo. */
   const subjectProps = isSection ? { section: subject ?? undefined } : { note: sample ?? undefined }
   const ready = isSection ? Boolean(subject) : Boolean(sample)
@@ -495,25 +516,62 @@ function Editor({ saved }: { saved: NoteTemplate }) {
 
           {/* Lienzo */}
           <div ref={canvasRef} className="min-h-0 overflow-auto bg-line-soft p-6" onClick={() => setSelection({ kind: 'page' })} data-testid="nt-canvas">
-            {ready ? (
-              frame(<NoteTemplateView template={draft} {...subjectProps} notes={notes} settings={settings} breakpoint={bp} mode="template" editor={hooks} testId="nt-canvas-page" />, 'nt-frame')
+            {structureOpen ? (
+              <NoteStructureEditor template={draft} apply={apply} makeId={uid} onDone={() => setStructureOpen(false)} />
+            ) : editedGridRegion ? (
+              <RegionGridEditor
+                templateId={draft.id}
+                region={editedGridRegion}
+                bp={bp}
+                onBreakpoint={setBp}
+                settings={settings}
+                doc={portadaDoc}
+                onBack={() => setGridEditorRegionId(null)}
+                onAddCell={() => apply((t) => addRegionGridCell(t, editedGridRegion.id, uid), `region-${editedGridRegion.id}-grid-add`)}
+                onMode={(target, mode) => apply((t) => updateRegion(t, editedGridRegion.id, { grid: { ...editedGridRegion.grid!, config: { ...editedGridRegion.grid!.config, [target]: mode } } }), `region-${editedGridRegion.id}-grid-mode-${target}`)}
+                onCellsChange={(cells) => apply((t) => setRegionGridCells(t, editedGridRegion.id, bp, cells), `region-${editedGridRegion.id}-grid-cells-${bp}`)}
+                toast={toast}
+              />
             ) : (
-              <p className="text-sm text-ink-secondary">{isSection ? 'Para ver el diseño hace falta al menos una categoría.' : 'Para ver el diseño hace falta al menos una noticia en Contenidos.'}</p>
+              <>
+                <div className="mx-auto mb-3 flex max-w-[1200px] justify-end gap-2">
+                  <Button size="sm" onClick={(e) => {
+                    e.stopPropagation()
+                    setStructureOpen(true)
+                  }} data-testid="nt-open-structure">
+                    <LayoutPanelTop className="size-4" aria-hidden /> Editar estructura
+                  </Button>
+                  {selectedRegion?.grid && (
+                    <Button size="sm" onClick={(e) => {
+                      e.stopPropagation()
+                      setGridEditorRegionId(selectedRegion.id)
+                    }} data-testid="nt-open-grid-editor">
+                      Editar grilla de la región
+                    </Button>
+                  )}
+                </div>
+                {ready ? (
+                  frame(<NoteTemplateView template={draft} {...subjectProps} notes={notes} settings={settings} breakpoint={bp} mode="template" editor={hooks} testId="nt-canvas-page" />, 'nt-frame')
+                ) : (
+                  <p className="text-sm text-ink-secondary">{isSection ? 'Para ver el diseño hace falta al menos una categoría.' : 'Para ver el diseño hace falta al menos una noticia en Contenidos.'}</p>
+                )}
+                <div className="mx-auto mt-3 flex justify-center">
+                  <Button
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      const cell = freeRegionCell(draft, 12)
+                      const r = createRegion('Región nueva', [12], uid, { x: cell.x, y: cell.y, span: cell.w, h: cell.h })
+                      apply((t) => insertRegion(t, t.regions.length, r))
+                      setSelection({ kind: 'region', id: r.id })
+                    }}
+                    data-testid="nt-add-region"
+                  >
+                    <Plus className="size-4" aria-hidden /> Agregar región al final
+                  </Button>
+                </div>
+              </>
             )}
-            <div className="mx-auto mt-3 flex justify-center">
-              <Button
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  const r = createRegion('Región nueva', [12], uid)
-                  apply((t) => insertRegion(t, t.regions.length, r))
-                  setSelection({ kind: 'region', id: r.id })
-                }}
-                data-testid="nt-add-region"
-              >
-                <Plus className="size-4" aria-hidden /> Agregar región al final
-              </Button>
-            </div>
           </div>
 
           {/* Propiedades */}
@@ -618,5 +676,176 @@ function IssueList({ issues, onPick }: { issues: TemplateIssue[]; onPick: (i: Te
       ))}
       {issues.every((i) => i.level === 'warning') && <li className="pt-1 text-xs text-ink-secondary">Los avisos no impiden guardar.</li>}
     </ul>
+  )
+}
+
+function RegionGridEditor({
+  templateId,
+  region,
+  bp,
+  onBreakpoint,
+  settings,
+  doc,
+  onBack,
+  onAddCell,
+  onMode,
+  onCellsChange,
+  toast,
+}: {
+  templateId: string
+  region: NoteTemplate['regions'][number]
+  bp: Breakpoint
+  onBreakpoint: (bp: Breakpoint) => void
+  settings: ReturnType<typeof useSettings>['saved']
+  doc: ReturnType<typeof usePortada>['data']
+  onBack: () => void
+  onAddCell: () => void
+  onMode: (target: 'tablet' | 'mobile', mode: ResponsiveMode) => void
+  onCellsChange: (cells: Map<string, GridCell>) => void
+  toast: ReturnType<typeof useToast>
+}) {
+  const [selectedId, setSelectedId] = useState<string | null>(region.grid?.cells[0]?.id ?? null)
+  const [version, setVersion] = useState(0)
+  const grid = region.grid
+
+  useEffect(() => {
+    if (!grid?.cells.some((cell) => cell.id === selectedId)) setSelectedId(grid?.cells[0]?.id ?? null)
+  }, [grid, selectedId])
+
+  if (!grid) return null
+
+  const items = grid.cells.map((cell) => ({ id: cell.id, noteId: cell.id, layout: cell.layout }))
+  const effective = effectiveLayout(items, grid.config, bp)
+  const editable = bp === 'desktop' || grid.config[bp] === 'personalizado'
+
+  const applyCells = (cells: Map<string, GridCell>) => {
+    const problem = validateCells([...cells])
+    if (problem) {
+      toast.error(problem.replace('noticias', 'celdas').replace('una noticia', 'una celda'))
+      setVersion((v) => v + 1)
+      return
+    }
+    onCellsChange(cells)
+  }
+
+  const readonlyEntries: GridCellEntry[] = grid.cells.map((cell, index) => ({
+    item: { id: cell.id, noteId: cell.id, layout: cell.layout },
+    node: <GridCellCard cell={cell} index={index} compact={false} />,
+  }))
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-ink">Editor de grilla</p>
+          <p className="text-xs text-ink-secondary">Usa el mismo Gridstack que Portada para mover y redimensionar celdas. El contenido se sigue cargando en el lienzo de la página.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={onBack}>Volver a la página</Button>
+          <Button size="sm" onClick={onAddCell} data-testid="nt-grid-add-cell">
+            <Plus className="size-4" aria-hidden /> Agregar celda
+          </Button>
+        </div>
+      </div>
+
+      <section aria-label="Grilla de la región" className="rounded-lg border border-line-soft bg-white p-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div role="tablist" aria-label="Tamaño de pantalla" className="flex rounded-md bg-hover p-0.5">
+            {(Object.keys(GRID_BREAKPOINTS) as Breakpoint[]).map((key) => {
+              const Icon = BP_ICON[key]
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={bp === key}
+                  onClick={() => onBreakpoint(key)}
+                  data-testid={`nt-grid-bp-${key}`}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded px-3 text-sm font-semibold ${bp === key ? 'bg-white text-ink shadow-sm' : 'text-ink-secondary hover:text-ink'}`}
+                >
+                  <Icon className="size-4" aria-hidden /> {GRID_BREAKPOINTS[key].label}
+                </button>
+              )
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {bp !== 'desktop' && (
+              <label className="flex items-center gap-2 text-xs font-semibold text-ink-2">
+                Distribución en {GRID_BREAKPOINTS[bp].label.toLowerCase()}
+                <Select value={grid.config[bp]} onChange={(e) => onMode(bp, e.target.value as ResponsiveMode)} className="w-48" data-testid="nt-grid-bp-mode">
+                  {(Object.keys(RESPONSIVE_MODES) as ResponsiveMode[]).map((mode) => (
+                    <option key={mode} value={mode}>
+                      {RESPONSIVE_MODES[mode].label}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            )}
+            {editable && (
+              <Button size="sm" variant="ghost" onClick={() => applyCells(new Map(compactCells([...effective.cells] as CellEntry[])))}>
+                Reacomodar
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <BlockFrame design={grid.design} objectId={region.id} objectName={region.name} pageId={templateId} doc={doc} breakpoint={bp} siteBackground={settings.theme.light.background} clip={false} testId="nt-grid-frame">
+          <div className="mb-1 grid grid-cols-12 text-center text-2xs font-semibold text-site-text-secondary tabular-nums" aria-hidden>
+            {Array.from({ length: GRID_COLUMNS }, (_, i) => (
+              <span key={i}>{i + 1}</span>
+            ))}
+          </div>
+          {editable ? (
+            <GridCanvas
+              items={grid.cells.map((cell, index) => ({
+                id: cell.id,
+                cell: effective.cells.get(cell.id) ?? cell.layout.desktop,
+                label: `Celda ${index + 1}`,
+                render: () => <GridCellCard cell={cell} index={index} compact />,
+              }))}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              onChange={applyCells}
+              version={version}
+              rowHeight={LAYOUT_ROW_HEIGHT}
+              maxRows={GRID_MAX_ROWS}
+              testIds={{ grid: 'nt-grid-canvas', item: 'nt-grid-item-', badge: 'nt-grid-badge-' }}
+            />
+          ) : (
+            <div className="rounded-md bg-canvas p-1.5" data-testid="nt-grid-readonly">
+              <GridCellsView entries={readonlyEntries} config={grid.config} breakpoint={bp} rowHeight={LAYOUT_ROW_HEIGHT} />
+            </div>
+          )}
+        </BlockFrame>
+
+        {!editable && <p className="mt-2 text-xs text-ink-secondary">Elegí “Personalizado” para mover y redimensionar en este tamaño.</p>}
+      </section>
+    </div>
+  )
+}
+
+function GridCellCard({ cell, index, compact }: { cell: NonNullable<NoteTemplate['regions'][number]['grid']>['cells'][number]; index: number; compact: boolean }) {
+  const labels = cell.elements.slice(0, compact ? 2 : 4).map((element) => ELEMENT_TYPES[element.type].label)
+  return (
+    <div className={`flex h-full flex-col rounded border border-dashed border-site-border bg-site-card ${compact ? 'gap-1 p-2' : 'gap-2 p-3'}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className={`${compact ? 'text-[11px]' : 'text-xs'} font-semibold text-site-text`}>Celda {index + 1}</span>
+        <span className={`${compact ? 'text-[10px]' : 'text-2xs'} text-site-text-secondary`}>
+          {cell.elements.length} {cell.elements.length === 1 ? 'elemento' : 'elementos'}
+        </span>
+      </div>
+      {labels.length > 0 ? (
+        <div className={`space-y-1 ${compact ? 'text-[10px]' : 'text-[11px]'} text-site-text-secondary`}>
+          {labels.map((label, idx) => (
+            <div key={`${label}-${idx}`} className="truncate">
+              {label}
+            </div>
+          ))}
+          {cell.elements.length > labels.length && <div className="truncate">+ {cell.elements.length - labels.length} más</div>}
+        </div>
+      ) : (
+        <div className={`${compact ? 'text-[10px]' : 'text-xs'} text-site-text-secondary`}>Celda vacía</div>
+      )}
+    </div>
   )
 }

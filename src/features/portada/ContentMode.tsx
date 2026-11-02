@@ -125,22 +125,27 @@ export function ContentMode() {
         <div className={`min-h-0 flex-1 overflow-auto p-5 ${view === 'sitio' ? 'bg-line-soft' : ''}`}>
           <ContentViewContext.Provider value={view}>
             {view === 'sitio' ? (
-              // Igual que la vista previa: ancho, márgenes, colores, tipografía, cabecera y pie del sitio (General).
-              // La cabecera y el pie se ven pero no se usan (inert): acá se edita el contenido.
-              <div className="mx-auto bg-site-bg font-site-body text-site-text shadow" style={{ maxWidth: 'var(--site-container)' }} data-testid="site-canvas">
-                <div inert>
-                  <SiteMenuHeader pageType={pageTypeOf(page)} page={page} settings={settings} subtitle={`${page.name} · edición`} />
-                </div>
-                <div className="py-6" style={{ paddingInline: 'var(--site-margin)' }}>
+              // Igual que la vista previa: la cabecera y el pie van a todo el ancho; el contenido de la
+              // portada queda centrado dentro del contenedor del sitio. El chrome se ve, pero no se usa
+              // (inert): acá se edita el contenido.
+              <div className="bg-site-bg font-site-body text-site-text shadow" data-testid="site-canvas">
+                {template?.showHeader !== false && (
+                  <div inert>
+                    <SiteMenuHeader pageType={pageTypeOf(page)} page={page} settings={settings} subtitle={`${page.name} · edición`} />
+                  </div>
+                )}
+                <div className="mx-auto py-6" style={{ maxWidth: 'var(--site-container)', paddingInline: 'var(--site-margin)' }}>
                   <div className="grid grid-cols-12 items-start" style={{ gap: 'var(--site-gap)' }} data-testid="regions-grid">
                     {regions.map((region) => (
                       <Region key={region.id} region={region} template={template} page={page} mode="contenido" actions={actions} />
                     ))}
                   </div>
                 </div>
-                <div inert>
-                  <SiteFooter settings={settings} />
-                </div>
+                {template?.showFooter !== false && (
+                  <div inert>
+                    <SiteFooter settings={settings} />
+                  </div>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-12 items-start gap-4" data-testid="regions-grid">

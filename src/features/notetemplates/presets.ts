@@ -13,20 +13,33 @@ type El = [ElementType, { preset?: NewsPreset; config?: ElementConfig; style?: E
 
 function builder(prefix: string) {
   let n = 0
+  /** Fila de la estructura (12 columnas) que ocupa la próxima región: una por fila, como antes de la grilla. */
+  let row = 0
   const id = (p: string) => `${prefix}-${p}-${++n}`
   const el = ([type, o = {}]: El): ElementInstance => {
     const e = createElement(type, id('el'), o.preset)
     return { ...e, config: { ...e.config, ...o.config }, style: { ...o.style } }
   }
   const region = (name: string, cols: El[][], spans: number[] = [12], extra: Partial<Pick<TemplateRegion, 'tablet' | 'stackOrder'>> & { style?: RegionStyle } = {}): TemplateRegion => {
-    const r = createRegion(name, spans, id)
-    return { ...r, ...extra, style: extra.style ?? {}, columns: r.columns.map((c, k) => ({ ...c, elements: (cols[k] ?? []).map(el) })) }
+    const r = createRegion(name, spans, id, { y: row++ })
+    return {
+      ...r,
+      ...extra,
+      style: extra.style ?? {},
+      columns: r.columns.map((c, k) => ({ ...c, elements: (cols[k] ?? []).map(el) })),
+      grid: r.grid
+        ? {
+            ...r.grid,
+            cells: r.grid.cells.map((cell, k) => ({ ...cell, elements: (cols[k] ?? []).map(el) })),
+          }
+        : r.grid,
+    }
   }
   return { region }
 }
 
 function template(id: string, name: string, description: string, now: string, styles: PageStyles, regions: (b: ReturnType<typeof builder>) => TemplateRegion[], pageType: NoteTemplate['pageType'] = 'articulo'): NoteTemplate {
-  return { id, name, description, pageType, active: true, regions: regions(builder(id)), styles, createdAt: now, updatedAt: now }
+  return { id, name, description, pageType, active: true, showHeader: true, showFooter: true, regions: regions(builder(id)), styles, createdAt: now, updatedAt: now }
 }
 
 /** Plantillas de sección iniciales (ADR 0020): se arman con elementos reales y se pueden editar. */

@@ -1,5 +1,8 @@
 import { Fragment, type ReactNode } from 'react'
+import { RichMediaImage } from './RichMediaImage'
+import { RichSocialEmbed } from './RichSocialEmbed'
 import { safeHref } from './links'
+import type { SocialEmbedProvider } from './socialEmbeds'
 import type { RichTextDoc, RichTextMark, RichTextNode } from './types'
 
 function withMarks(text: ReactNode, marks: RichTextMark[] = []): ReactNode {
@@ -50,6 +53,16 @@ function renderNode(node: RichTextNode, ctx: RenderCtx): ReactNode {
       ctx.drawn.add(id)
       return ctx.renderEmbed(id)
     }
+    case 'richImage':
+      return <RichMediaImage src={typeof node.attrs?.src === 'string' ? node.attrs.src : ''} alt={typeof node.attrs?.alt === 'string' ? node.attrs.alt : ''} />
+    case 'socialEmbed':
+      return (
+        <RichSocialEmbed
+          provider={(typeof node.attrs?.provider === 'string' ? node.attrs.provider : 'x') as SocialEmbedProvider}
+          url={typeof node.attrs?.url === 'string' ? node.attrs.url : ''}
+          embedUrl={typeof node.attrs?.embedUrl === 'string' ? node.attrs.embedUrl : undefined}
+        />
+      )
     case 'text':
       return withMarks(node.text ?? '', node.marks)
     case 'paragraph':

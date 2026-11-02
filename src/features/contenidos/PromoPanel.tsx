@@ -14,7 +14,7 @@ import { CharCounter } from './CharCounter'
 import { ImageField } from './ImageField'
 import { PromoMedia } from './PromoMedia'
 import { SegmentTimeline } from './SegmentTimeline'
-import { parseYouTube, PROMO_LIMITS, PROMO_TITLE_SIZES, PROMO_VIDEO, promoTitleStyle, promoView, type NotePromo, type PromoTitleSize } from './promo'
+import { parseVideoUrl, parseYouTube, PROMO_LIMITS, PROMO_TITLE_SIZES, PROMO_VIDEO, promoTitleStyle, promoView, type NotePromo, type PromoTitleSize } from './promo'
 import type { NoteErrors, NoteField } from './selectors'
 import type { Note } from './types'
 
@@ -49,10 +49,13 @@ export function PromoPanel({ note, errors, onChange }: Props) {
   const [clipPicker, setClipPicker] = useState(false)
   const clipId = mediaIdOf(promo.clip)
   const clipAsset = clipId ? byId(clipId) : undefined
-  const [videoText, setVideoText] = useState(promo.video ? `https://youtu.be/${promo.video.id}${promo.video.start ? `?t=${promo.video.start}` : ''}` : '')
+  // Clip propio desde una URL directa (no de la biblioteca): se muestra en el campo de video para poder editarlo.
+  const clipUrl = promo.clip && !clipId ? promo.clip : ''
+  const [videoText, setVideoText] = useState(() => (promo.video ? `https://youtu.be/${promo.video.id}${promo.video.start ? `?t=${promo.video.start}` : ''}` : clipUrl))
 
-  const parsed = videoText.trim() ? parseYouTube(videoText) : null
-  const videoError = videoText.trim() && !parsed ? 'No es un enlace de YouTube válido (por ejemplo, https://youtu.be/… o youtube.com/watch?v=…).' : undefined
+  const trimmed = videoText.trim()
+  const parsed = trimmed ? parseYouTube(videoText) : null
+  const videoError = trimmed && !parsed && !parseVideoUrl(videoText) ? 'Pegá un enlace de YouTube (https://youtu.be/… o youtube.com/watch?v=…) o una dirección directa a un video .mp4 o .webm.' : undefined
   const describe = (f: NoteField) => (errors[f] ? `field-${f}-error` : undefined)
   // Duración que avisa el reproductor de la vista de la promo (por video).
   const [duration, setDuration] = useState<{ id: string; seconds: number }>()
@@ -108,38 +111,54 @@ export function PromoPanel({ note, errors, onChange }: Props) {
         </div>
         <div className="min-w-0 space-y-4">
           <Field
-            label="Video de YouTube (en loop, sin sonido)"
+            label="Video de la promo (YouTube o un .mp4/.webm, en loop y sin sonido)"
             htmlFor="field-promoVideo"
             error={videoError}
             hint={
               promo.video
-                ? `Video ${promo.video.id}${promo.video.start ? ` · empieza en el segundo ${promo.video.start}` : ''}. Hasta que la promo está en pantalla y el video arranca se muestra la imagen${promo.image ? ' de la promo' : ' del video'}.`
-                : 'Opcional. Reemplaza a la imagen en las promos; se carga recién cuando la promo está en pantalla.'
+                ? `Video de YouTube ${promo.video.id}${promo.video.start ? ` · empieza en el segundo ${promo.video.start}` : ''}. Hasta que la promo está en pantalla y el video arranca se muestra la imagen${promo.image ? ' de la promo' : ' del video'}.`
+                : clipUrl
+                  ? 'Clip por URL directa. Se reproduce en loop, sin sonido, cuando la promo está en pantalla.'
+                  : 'Opcional: un enlace de YouTube o una dirección directa a un video .mp4 o .webm. Reemplaza a la imagen en las promos.'
             }
           >
             <div className="flex gap-2">
               <TextInput
                 id="field-promoVideo"
                 value={videoText}
-                placeholder="https://youtu.be/…"
+                placeholder="https://youtu.be/… o https://…/video.mp4"
                 spellCheck={false}
                 onChange={(e) => {
-                  setVideoText(e.target.value)
-                  const v = e.target.value.trim() ? parseYouTube(e.target.value) : null
-                  // Se guarda solo un id válido (nunca la URL ni código para incrustar). Si ya había un
-                  // video, se conserva el tramo elegido; si no, el tramo por defecto (30 s).
+                  const text = e.target.value
+                  setVideoText(text)
+                  const trimmedText = text.trim()
+                  // YouTube: se guarda solo un id válido (nunca la URL ni código para incrustar). Si ya
+                  // había un video, se conserva el tramo elegido; si no, el tramo por defecto (30 s).
+                  const yt = trimmedText ? parseYouTube(text) : null
                   const length = promo.video?.length
-                  set({ video: v ? { provider: 'youtube', ...v, ...(length !== undefined ? { length } : {}) } : undefined, ...(v && promo.clip ? { clip: undefined } : {}) })
-                  if (v && promo.clip) toast.info('Se quitó el clip propio: la promo usa el video de YouTube.')
+                  if (yt) {
+                    set({ video: { provider: 'youtube', ...yt, ...(length !== undefined ? { length } : {}) }, ...(promo.clip ? { clip: undefined } : {}) })
+                    if (promo.clip) toast.info('Se quitó el clip propio: la promo usa el video de YouTube.')
+                    return
+                  }
+                  // URL directa a un archivo (.mp4/.webm): se guarda como clip propio, sin YouTube.
+                  const urlClip = trimmedText ? parseVideoUrl(text) : null
+                  if (urlClip) {
+                    set({ clip: urlClip, video: undefined })
+                    if (promo.video) toast.info('Se quitó el video de YouTube: la promo usa el clip propio.')
+                    return
+                  }
+                  // Sin video válido (vacío o a medio escribir): ni YouTube ni clip.
+                  set({ video: undefined, clip: undefined })
                 }}
                 aria-invalid={Boolean(videoError)}
                 data-testid="promo-video-input"
               />
-              {promo.video && (
+              {(promo.video || clipUrl) && (
                 <Button
                   onClick={() => {
                     setVideoText('')
-                    set({ video: undefined })
+                    set({ video: undefined, clip: undefined })
                   }}
                   aria-label="Quitar el video"
                 >
@@ -216,7 +235,7 @@ export function PromoPanel({ note, errors, onChange }: Props) {
                 <p className="mt-1 text-xs text-ink-secondary">MP4 o WebM corto, sin sonido. Se reproduce entero en loop y no carga nada de YouTube.</p>
               </>
             )}
-            {promo.clip && !clipAsset && <p className="mt-1 text-xs text-danger-ink">El clip ya no está en la biblioteca: elegí otro o quitalo.</p>}
+            {clipId && !clipAsset && <p className="mt-1 text-xs text-danger-ink">El clip ya no está en la biblioteca: elegí otro o quitalo.</p>}
             <MediaPicker
               open={clipPicker}
               onClose={() => setClipPicker(false)}

@@ -7,7 +7,7 @@
 // React sigue siendo la fuente de verdad: después de cada arrastre se lee la disposición de
 // todas las grillas, se envía una única acción `setTemplateLayout` (que el reducer vuelve a
 // validar) y las grillas se vuelven a montar a partir del estado. Ver docs/decisions/0002.
-import { GridStack, type GridItemHTMLElement } from 'gridstack'
+import type { GridItemHTMLElement, GridStack as GridStackInstance } from 'gridstack'
 import 'gridstack/dist/gridstack.min.css'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useToast } from '../../components/ui/toastContext'
@@ -53,7 +53,7 @@ export function TemplateLayoutProvider({ template, children }: { template: Templ
     const layout: Record<string, Array<{ id: string; newType?: ObjectType }>> = {}
     let created = 0
     for (const region of templateRegions(current)) {
-      const el = grids.current.get(region.id) as (HTMLElement & { gridstack?: GridStack }) | undefined
+      const el = grids.current.get(region.id) as (HTMLElement & { gridstack?: GridStackInstance }) | undefined
       const nodes = el?.gridstack?.engine.nodes ?? []
       layout[region.id] = [...nodes]
         .sort((a, b) => (a.y ?? 0) - (b.y ?? 0))
@@ -121,30 +121,38 @@ function RegionGridInner({ region, template, objectIds, actions }: RegionGridPro
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const grid = GridStack.init(
-      {
-        column: 1,
-        cellHeight: ROW_HEIGHT,
-        margin: 4,
-        mode: 'list',
-        animate: false,
-        minRow: 1,
-        disableResize: true,
-        draggable: { handle: '.gs-handle' },
-        acceptWidgets: (item: Element) => {
-          const type = ((item as HTMLElement).dataset.objectType ?? (item as HTMLElement).dataset.newType) as ObjectType | undefined
-          return Boolean(type && OBJECT_TYPES[type] && isTypeAllowedInRegion(type, region.span))
+    let active = true
+    let grid: GridStackInstance | null = null
+
+    void import('gridstack').then(({ GridStack }) => {
+      if (!active) return
+      grid = GridStack.init(
+        {
+          column: 1,
+          cellHeight: ROW_HEIGHT,
+          margin: 4,
+          mode: 'list',
+          animate: false,
+          minRow: 1,
+          disableResize: true,
+          draggable: { handle: '.gs-handle' },
+          acceptWidgets: (item: Element) => {
+            const type = ((item as HTMLElement).dataset.objectType ?? (item as HTMLElement).dataset.newType) as ObjectType | undefined
+            return Boolean(type && OBJECT_TYPES[type] && isTypeAllowedInRegion(type, region.span))
+          },
         },
-      },
-      el,
-    )
-    if (!grid) return
-    register(region.id, el)
-    grid.on('change dropped added removed', scheduleSync)
+        el,
+      )
+      if (!grid) return
+      register(region.id, el)
+      grid.on('change dropped added removed', scheduleSync)
+    })
+
     return () => {
+      active = false
       register(region.id, null)
-      grid.off('change dropped added removed')
-      grid.destroy(false)
+      grid?.off('change dropped added removed')
+      grid?.destroy(false)
     }
   }, [region.id, region.span, register, scheduleSync])
 
@@ -176,7 +184,9 @@ export function ObjectPalette({ templateId }: { templateId: string }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const items = Array.from(ref.current?.querySelectorAll<HTMLElement>('.gs-palette-item') ?? [])
-    GridStack.setupDragIn(items, { appendTo: 'body', helper: 'clone' })
+    void import('gridstack').then(({ GridStack }) => {
+      GridStack.setupDragIn(items, { appendTo: 'body', helper: 'clone' })
+    })
   }, [templateId])
 
   return (

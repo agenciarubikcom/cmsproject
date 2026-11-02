@@ -110,11 +110,21 @@ export function SectionList({ el, subject, notes, bp, span, spans, mode }: { el:
                 {c.showDate && formatDateTime(n.date)}
               </p>
             )
-            const media = c.showThumb && (p.image || p.video) ? <PromoMedia image={p.image} imageAlt={p.imageAlt} video={p.video} clip={p.clip} mode="poster" title={p.title} className={cards ? 'mb-2 aspect-video w-full rounded' : 'aspect-video w-32 shrink-0 rounded sm:w-44'} /> : null
+            const mediaContent =
+              c.showThumb && (p.image || p.video) ? <PromoMedia image={p.image} imageAlt={p.imageAlt} video={p.video} clip={p.clip} mode="poster" title={p.title} className={cards ? 'mb-2 aspect-video w-full rounded' : 'aspect-video w-32 shrink-0 rounded sm:w-44'} /> : null
+            const media = mediaContent ? (
+              to ? (
+                <Link to={to} className={cards ? 'block' : 'shrink-0'} aria-label={`Abrir ${p.title || 'nota'}`}>
+                  {mediaContent}
+                </Link>
+              ) : (
+                mediaContent
+              )
+            ) : null
             return (
-              <li key={n.id} className={cards ? 'min-w-0' : 'flex gap-3 py-3 first:pt-0'} data-testid={`section-item-${n.id}`}>
+              <li key={n.id} className={cards ? 'min-w-0' : 'flex items-start gap-3 py-3 first:pt-0'} data-testid={`section-item-${n.id}`}>
                 {media}
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   {p.volanta && <p className="font-site-meta text-xs font-semibold text-site-accent">{p.volanta}</p>}
                   <h3 className="font-site-heading text-lg leading-snug font-bold text-site-text" style={promoTitleStyle(p.titleSize)}>{title}</h3>
                   {c.showSummary && p.copete && <p className="mt-1 line-clamp-3 font-site-summary text-sm text-site-text-secondary">{p.copete}</p>}

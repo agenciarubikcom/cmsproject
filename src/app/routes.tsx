@@ -3,7 +3,7 @@ import { AppLayout } from '../components/layout/AppLayout'
 import { RouteLoading } from '../components/ui/RouteLoading'
 import { ModulePlaceholder } from '../features/modulos/ModulePlaceholder'
 import { PortadaPage } from '../features/portada/PortadaPage'
-import { HomeRedirect, RequireAccess } from '../features/usuarios/RequireAccess'
+import { RequireAccess } from '../features/usuarios/RequireAccess'
 import { LoginPage } from '../features/usuarios/LoginPage'
 import { RequireLogin } from '../features/usuarios/RequireLogin'
 
@@ -24,8 +24,9 @@ export const routes: RouteObject[] = [
     // Se muestra mientras carga una ruta diferida (Modo Template) en la primera visita.
     hydrateFallbackElement: <RouteLoading />,
     children: [
-      // Inicio: el primer módulo que la sesión puede usar (ADR 0017).
-      { index: true, element: <HomeRedirect /> },
+      // Inicio: la raíz del panel lleva al resumen (dashboard), para cualquier sesión.
+      { index: true, element: <Navigate to="/inicio" replace /> },
+      { path: 'inicio', lazy: async () => ({ Component: (await import('../features/inicio/InicioPage')).InicioPage }) },
       {
         path: 'portada',
         element: <PortadaPage />,
@@ -76,10 +77,12 @@ export const routes: RouteObject[] = [
           { path: 'modulos/:moduleId', lazy: async () => ({ Component: (await import('../features/reutilizables/ModuleEditorPage')).ModuleEditorPage }) },
         ],
       },
+      { element: <RequireAccess any={['general.gestionar']} />, children: [{ path: 'rss', lazy: async () => ({ Component: (await import('../features/rss/RssPage')).RssPage }) }] },
       // Banners: catálogo de posiciones publicitarias y su editor (carga diferida).
       { element: <RequireAccess any={['menus.gestionar']} />, children: [{ path: 'menus', lazy: async () => ({ Component: (await import('../features/menus/MenusPage')).MenusPage }) }] },
       { element: <RequireAccess any={['banners.gestionar']} />, children: [{ path: 'banners', lazy: async () => ({ Component: (await import('../features/banners/BannersListPage')).BannersListPage }) }] },
       { element: <RequireAccess any={['banners.gestionar']} />, children: [{ path: 'banners/:bannerId', lazy: async () => ({ Component: (await import('../features/banners/BannerEditorPage')).BannerEditorPage }) }] },
+      { element: <RequireAccess any={['contenidos.crear', 'contenidos.editar']} />, children: [{ path: 'integraciones', lazy: async () => ({ Component: (await import('../features/integraciones/IntegracionesPage')).IntegracionesPage }) }] },
       // Configuración global del sitio.
       // Categorías y tags (ADR 0012).
       { element: <RequireAccess any={['taxonomia.gestionar']} />, children: [{ path: 'categorias', lazy: async () => ({ Component: (await import('../features/taxonomy/TaxonomyPage')).CategoriesPage }) }] },
@@ -91,6 +94,8 @@ export const routes: RouteObject[] = [
       // Respaldo de datos: exportar, importar y copias de respaldo (ADR 0011).
       { element: <RequireAccess any={['datos.gestionar']} />, children: [{ path: 'datos', lazy: async () => ({ Component: (await import('../features/datos/DatosPage')).DatosPage }) }] },
       { element: <RequireAccess any={['metricas.ver']} />, children: [{ path: 'metricas', lazy: async () => ({ Component: (await import('../features/metricas/MetricsPage')).MetricsPage }) }] },
+      // Planes, suscripciones, pagos y eventos del proveedor (ADR 0040).
+      { element: <RequireAccess any={['suscripciones.gestionar']} />, children: [{ path: 'suscripciones', lazy: async () => ({ Component: (await import('../features/suscripciones/SuscripcionesPage')).SuscripcionesPage }) }] },
       { element: <RequireAccess any={['sistema.ver']} />, children: [{ path: 'sistema', lazy: async () => ({ Component: (await import('../features/sistema/SystemStatusPage')).SystemStatusPage }) }] },
       { element: <RequireAccess any={['general.gestionar']} />, children: [{ path: 'general/:seccion', lazy: generalPage }] },
       // Mis datos y contraseña (ADR 0018): para cualquier sesión.

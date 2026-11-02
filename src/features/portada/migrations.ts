@@ -143,6 +143,36 @@ export function v6ToV7(doc: AnyDoc): AnyDoc {
   return { ...next, schemaVersion: 7, ...(modules.length || report.length ? { pendingModules: modules, widgetReport: report } : {}) }
 }
 
+/**
+ * v7 → v8: el título del encabezado de los bloques en grilla nace oculto. Lo que quedó visible en los
+ * diseños guardados se apaga una sola vez (desde el panel se puede volver a activar). Los diseños se
+ * guardan por página en `blockDesigns`, así que se recorre cada página.
+ */
+function v7ToV8(doc: AnyDoc): AnyDoc {
+  const d = structuredClone(doc) as unknown as PortadaDoc
+  for (const page of d.pages) {
+    const designs = page.blockDesigns
+    if (!designs) continue
+    for (const design of Object.values(designs)) {
+      if (design?.header?.title) design.header.title.visible = false
+    }
+  }
+  return { ...(d as unknown as AnyDoc), schemaVersion: 8 }
+}
+
+/**
+ * v8 → v9: la cabecera y el pie del sitio se ven siempre salvo que el template los deshabilite.
+ * Los templates guardados nacen con ambos visibles (se pueden deshabilitar desde el editor).
+ */
+function v8ToV9(doc: AnyDoc): AnyDoc {
+  const d = structuredClone(doc) as unknown as PortadaDoc
+  for (const t of d.templates) {
+    if (typeof t.showHeader !== 'boolean') t.showHeader = true
+    if (typeof t.showFooter !== 'boolean') t.showFooter = true
+  }
+  return { ...(d as unknown as AnyDoc), schemaVersion: 9 }
+}
+
 const MIGRATIONS: Record<number, (doc: AnyDoc, r?: NameResolver) => AnyDoc | null> = {
   1: v1ToV2,
   2: v2ToV3,
@@ -151,6 +181,8 @@ const MIGRATIONS: Record<number, (doc: AnyDoc, r?: NameResolver) => AnyDoc | nul
   // Sin traductor no se puede: lo hace la migración de arranque (si no corrió, el documento no se usa).
   5: (doc, r) => (r ? v5ToV6(doc, r) : null),
   6: v6ToV7,
+  7: v7ToV8,
+  8: v8ToV9,
 }
 
 /**

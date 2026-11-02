@@ -29,6 +29,8 @@ export const users = pgTable(
     role: text('role').notNull(),
     status: text('status').notNull(),
     categoryIds: text('category_ids').array().notNull().default(sql`'{}'::text[]`),
+    photo: text('photo').notNull().default(''),
+    photoAlt: text('photo_alt').notNull().default(''),
     bio: text('bio').notNull().default(''),
     createdAt: ts('created_at').notNull(),
     updatedAt: ts('updated_at').notNull(),
@@ -415,4 +417,210 @@ export const visitorHashes = pgTable(
     hash: text('hash').notNull(),
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.day, t.hash] })],
+)
+
+// --- Etapa 5: lectores del sitio (spec de usuarios, paywall y suscripciones) ---
+// Cuentas de la audiencia pública, separadas del personal del CMS (`users`). La contraseña se guarda
+// SOLO como hash Argon2id (PHC), nunca la contraseña. Los tokens de verificación y recuperación se
+// guardan solo como su SHA-256, son de un solo uso y vencen; las sesiones guardan el SHA-256 del token
+// de la cookie, nunca el token (como las del panel).
+
+export const readers = pgTable(
+  'readers',
+  {
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    id: text('id').notNull(),
+    firstName: text('first_name').notNull(),
+    lastName: text('last_name').notNull().default(''),
+    /** Mail normalizado (minúsculas, sin espacios): clave única del lector. */
+    email: text('email').notNull(),
+    /** Null si la cuenta se crea solo con SSO (sin contraseña local). */
+    passwordHash: text('password_hash'),
+    status: text('status').notNull(),
+    emailVerifiedAt: ts('email_verified_at'),
+    marketingConsent: boolean('marketing_consent').notNull().default(false),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+    lastLoginAt: ts('last_login_at'),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] }), uniqueIndex('readers_tenant_email_key').on(t.tenantId, t.email)],
+)
+
+export const readerSessions = pgTable(
+  'reader_sessions',
+  {
+    /** SHA-256 del token de la cookie. */
+    id: text('id').primaryKey(),
+    tenantId: text('tenant_id').notNull(),
+    readerId: text('reader_id').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    expiresAt: ts('expires_at').notNull(),
+    lastActivityAt: ts('last_activity_at').notNull().defaultNow(),
+    revokedAt: ts('revoked_at'),
+  },
+  (t) => [
+    foreignKey({ columns: [t.tenantId, t.readerId], foreignColumns: [readers.tenantId, readers.id] }).onDelete('cascade'),
+    index('reader_sessions_reader_idx').on(t.tenantId, t.readerId),
+  ],
+)
+
+/** Tokens de un solo uso de verificación de mail y de recuperación de contraseña. */
+export const readerTokens = pgTable(
+  'reader_tokens',
+  {
+    /** SHA-256 del token. */
+    id: text('id').primaryKey(),
+    tenantId: text('tenant_id').notNull(),
+    readerId: text('reader_id').notNull(),
+    purpose: text('purpose').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    expiresAt: ts('expires_at').notNull(),
+    usedAt: ts('used_at'),
+  },
+  (t) => [
+    foreignKey({ columns: [t.tenantId, t.readerId], foreignColumns: [readers.tenantId, readers.id] }).onDelete('cascade'),
+    index('reader_tokens_reader_idx').on(t.tenantId, t.readerId),
+  ],
+)
+
+/** Identidad externa (SSO) vinculada a un lector interno. `issuer` + `subject` es único por medio. */
+export const readerExternalIdentities = pgTable(
+  'reader_external_identities',
+  {
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    id: text('id').notNull(),
+    readerId: text('reader_id').notNull(),
+    provider: text('provider').notNull(),
+    issuer: text('issuer').notNull(),
+    subject: text('subject').notNull(),
+    providerEmail: text('provider_email').notNull().default(''),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.id] }),
+    foreignKey({ columns: [t.tenantId, t.readerId], foreignColumns: [readers.tenantId, readers.id] }).onDelete('cascade'),
+    uniqueIndex('reader_identities_issuer_subject_key').on(t.tenantId, t.issuer, t.subject),
+  ],
+)
+
+// --- Etapa 6: planes y suscripciones (spec de usuarios, paywall y suscripciones, §5 a §7) ---
+// El catálogo de planes vive en la base: se administra sin tocar código (§6). Los precios se guardan en
+// la unidad mínima de la moneda (centavos), nunca en decimales. El estado local de una suscripción solo
+// cambia con eventos verificados del proveedor: una redirección del navegador no activa nada (§7.3).
+
+export const subscriptionPlans = pgTable(
+  'subscription_plans',
+  {
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    id: text('id').notNull(),
+    name: text('name').notNull(),
+    /** Dirección legible, única por medio. */
+    slug: text('slug').notNull(),
+    description: text('description').notNull().default(''),
+    /** Precio en la unidad mínima de la moneda (centavos). */
+    price: integer('price').notNull(),
+    currency: text('currency').notNull(),
+    /** `month` o `year`. */
+    billingInterval: text('billing_interval').notNull(),
+    billingIntervalCount: integer('billing_interval_count').notNull().default(1),
+    benefits: text('benefits').array().notNull().default(sql`'{}'::text[]`),
+    /** Identificador del plan en el proveedor; '' = todavía sin sincronizar. */
+    providerPlanId: text('provider_plan_id').notNull().default(''),
+    isActive: boolean('is_active').notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] }), uniqueIndex('subscription_plans_tenant_slug_key').on(t.tenantId, t.slug)],
+)
+
+export const subscriptions = pgTable(
+  'subscriptions',
+  {
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    id: text('id').notNull(),
+    readerId: text('reader_id').notNull(),
+    planId: text('plan_id').notNull(),
+    /** `paypal` o `simulado` (desarrollo, sin credenciales reales). */
+    provider: text('provider').notNull(),
+    providerSubscriptionId: text('provider_subscription_id').notNull().default(''),
+    status: text('status').notNull(),
+    currentPeriodStart: ts('current_period_start'),
+    currentPeriodEnd: ts('current_period_end'),
+    cancelAtPeriodEnd: boolean('cancel_at_period_end').notNull().default(false),
+    cancelledAt: ts('cancelled_at'),
+    createdAt: ts('created_at').notNull().defaultNow(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.id] }),
+    foreignKey({ columns: [t.tenantId, t.readerId], foreignColumns: [readers.tenantId, readers.id] }).onDelete('cascade'),
+    // Los planes con suscripciones no se borran, se desactivan (§10): sin `cascade` la base lo impide.
+    foreignKey({ columns: [t.tenantId, t.planId], foreignColumns: [subscriptionPlans.tenantId, subscriptionPlans.id] }),
+    index('subscriptions_reader_idx').on(t.tenantId, t.readerId),
+    // Una suscripción del proveedor no puede estar en dos filas: es la clave para conciliar los webhooks.
+    uniqueIndex('subscriptions_provider_id_key').on(t.tenantId, t.provider, t.providerSubscriptionId).where(sql`${t.providerSubscriptionId} <> ''`),
+  ],
+)
+
+/** Movimientos de dinero del proveedor. Nunca se guardan datos de tarjetas ni información financiera (§5). */
+export const paymentTransactions = pgTable(
+  'payment_transactions',
+  {
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    id: text('id').notNull(),
+    readerId: text('reader_id').notNull(),
+    /** '' cuando el movimiento todavía no se pudo asociar a una suscripción. */
+    subscriptionId: text('subscription_id').notNull().default(''),
+    provider: text('provider').notNull(),
+    providerTransactionId: text('provider_transaction_id').notNull().default(''),
+    /** Importe en la unidad mínima de la moneda. */
+    amount: integer('amount').notNull().default(0),
+    currency: text('currency').notNull().default(''),
+    status: text('status').notNull(),
+    eventType: text('event_type').notNull().default(''),
+    /** Identificador del evento del proveedor: es la clave de idempotencia. */
+    providerEventId: text('provider_event_id').notNull().default(''),
+    occurredAt: ts('occurred_at').notNull().defaultNow(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.id] }),
+    index('payment_transactions_reader_idx').on(t.tenantId, t.readerId),
+    uniqueIndex('payment_transactions_event_key').on(t.tenantId, t.provider, t.providerEventId).where(sql`${t.providerEventId} <> ''`),
+  ],
+)
+
+/**
+ * Webhook recibido, con su estado de procesamiento (§7.4). El índice único por proveedor + evento es
+ * la garantía de idempotencia: un evento repetido no se procesa dos veces.
+ */
+export const webhookEvents = pgTable(
+  'webhook_events',
+  {
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    id: text('id').notNull(),
+    provider: text('provider').notNull(),
+    providerEventId: text('provider_event_id').notNull(),
+    eventType: text('event_type').notNull().default(''),
+    receivedAt: ts('received_at').notNull().defaultNow(),
+    processedAt: ts('processed_at'),
+    processingStatus: text('processing_status').notNull(),
+    /** Payload mínimo necesario, sin secretos ni datos de tarjetas. */
+    payload: jsonb('payload'),
+    errorMessage: text('error_message').notNull().default(''),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.id] }), uniqueIndex('webhook_events_provider_event_key').on(t.tenantId, t.provider, t.providerEventId)],
 )

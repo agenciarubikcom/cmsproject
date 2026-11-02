@@ -42,7 +42,7 @@ export function createAuthorResolver(data: UsersData, now: string, makeId: (pref
     const demoId = DEMO_AUTHOR_IDS[n]
     const id = demoId && !data.users.some((u) => u.id === demoId) ? demoId : makeId('usr')
     const similar = data.users.find((u) => looksSamePerson(u.name, n))
-    const user: CmsUser = { id, name: n, email: '', role: 'colaborador', status: 'activo', categoryIds: [], bio: '', createdAt: now, updatedAt: now }
+    const user: CmsUser = { id, name: n, email: '', role: 'colaborador', status: 'activo', categoryIds: [], photo: '', photoAlt: '', bio: '', createdAt: now, updatedAt: now }
     data.users.push(user)
     created.push(user)
     if (similar) review.push({ id: `rev-usr-${id}`, ids: [similar.id, id], reason: `“${similar.name}” y “${n}” parecen la misma persona. No se unificaron solos: revisá si son la misma.`, createdAt: now })

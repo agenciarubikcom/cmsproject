@@ -144,9 +144,9 @@ describe('migración de textos a ids', () => {
     // El resto de cada nota no cambia.
     expect(notes[2].title).toBe(DEMO_NOTES[2].title)
     expect(notes[2].body).toEqual(DEMO_NOTES[2].body)
-    // Portada al día (v7: los widgets ya son módulos, ADR 0021).
+    // Portada al día (los widgets ya son módulos, ADR 0021).
     const p = read(STORAGE_KEYS.portada)
-    expect(p.schemaVersion).toBe(7)
+    expect(p.schemaVersion).toBe(9)
     expect(p.pages.find((x: { id: string }) => x.id === 'pag-cultura').categoryId).toBe('cat-004')
     expect(p.objects['obj-carrusel-cultura'].section).toBe('cat-004')
     expect(p.objects['obj-ultimas'].selection.include.tags).toEqual(['tag-006'])

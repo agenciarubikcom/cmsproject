@@ -70,7 +70,6 @@ export function Sidebar({
           </div>
         ))}
       </div>
-      {full && <p className="border-t border-line-soft px-5 py-3 text-xs leading-relaxed text-ink-secondary">Prototipo de estudio. No es el producto original ni está afiliado a él.</p>}
       {onToggle && variant !== 'drawer' && (
         <div className={`shrink-0 border-t border-line-soft p-2 ${full ? '' : 'flex justify-center'}`}>
           <button

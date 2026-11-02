@@ -19,7 +19,7 @@ import type {
   ResolvedModule,
 } from './types'
 
-export const MODULES_SCHEMA_VERSION = 1
+export const MODULES_SCHEMA_VERSION = 2
 export const MODULE_LIMITS = { name: 80, description: 240, title: 80 } as const
 
 /**
@@ -59,7 +59,7 @@ export function overridableFor(presentation: ModulePresentation): Array<keyof Pl
   return presentation === 'grid' ? ['title', 'showTitle', 'showImage', 'showCopete'] : OVERRIDABLE
 }
 
-export const DEFAULT_DISPLAY: ModuleDisplay = { title: '', showTitle: true, showImage: true, showCopete: true, showAuthor: false, showDate: true }
+export const DEFAULT_DISPLAY: ModuleDisplay = { title: '', showTitle: false, showImage: true, showCopete: true, showAuthor: false, showDate: true }
 export const DEFAULT_STYLE: ModuleStyle = { columns: 3, imageRatio: '16/9', framed: false }
 
 export function emptyModule(id: string, now: string): ModuleDefinition {
@@ -176,16 +176,32 @@ export function normalizePlacement(raw: unknown, now: string): ModulePlacement |
   }
 }
 
+/**
+ * v2: el título del módulo nace oculto. Lo que quedó visible en lo guardado antes de la v2 se apaga
+ * una sola vez (desde el editor se puede volver a activar). Los ajustes por lugar son decisiones
+ * explícitas: no se tocan.
+ */
+function hideModuleTitle(m: ModuleDefinition): ModuleDefinition {
+  const grid = m.grid
+  return {
+    ...m,
+    display: { ...m.display, showTitle: false },
+    ...(grid ? { grid: { ...grid, design: { ...grid.design, header: { ...grid.design.header, title: { ...grid.design.header.title, visible: false } } } } } : {}),
+  }
+}
+
 export function normalizeModulesData(raw: unknown, now: string): ModulesData | null {
   const r = obj(raw)
   if (!Array.isArray(r.modules)) return null
+  // Sin versión guardada se asume anterior a la actual: los títulos se apagan igual.
+  const legacy = typeof r.schemaVersion !== 'number' || r.schemaVersion < MODULES_SCHEMA_VERSION
   const seen = new Set<string>()
   const modules: ModuleDefinition[] = []
   for (const m of r.modules) {
     const n = normalizeModule(m, now)
     if (n && !seen.has(n.id)) {
       seen.add(n.id)
-      modules.push(n)
+      modules.push(legacy ? hideModuleTitle(n) : n)
     }
   }
   const placed = new Set<string>()

@@ -47,3 +47,22 @@ describe('cambiar nota', () => {
     expect(validateReplaceNote(d0, page, 'no-existe', 'nota-001', 'nota-010')).toMatch(/no existe/)
   })
 })
+
+describe('cabecera y pie del sitio en el template', () => {
+  it('se ven por defecto y el diseño puede deshabilitarlos', () => {
+    const d0 = createDemoData() as PortadaData
+    expect(d0.templates.every((t) => t.showHeader !== false && t.showFooter !== false)).toBe(true)
+    const d1 = portadaReducer(d0, { type: 'updateTemplate', templateId: 'tpl-home', showHeader: false, showFooter: false })
+    const t = d1.templates.find((x) => x.id === 'tpl-home')!
+    expect(t.showHeader).toBe(false)
+    expect(t.showFooter).toBe(false)
+  })
+
+  it('un template nuevo nace con cabecera y pie visibles', () => {
+    const d0 = createDemoData() as PortadaData
+    const d1 = portadaReducer(d0, { type: 'createTemplate', newId: 'tpl-x', description: 'Nuevo', plantillaId: 'dos-columnas' })
+    const t = d1.templates.find((x) => x.id === 'tpl-x')!
+    expect(t.showHeader).toBe(true)
+    expect(t.showFooter).toBe(true)
+  })
+})

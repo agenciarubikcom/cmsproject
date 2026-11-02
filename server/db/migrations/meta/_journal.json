@@ -71,6 +71,27 @@
       "when": 1793057164722,
       "tag": "0009_metricas",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793488467193,
+      "tag": "0010_etapa5_lectores",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1793489977874,
+      "tag": "0011_etapa6_suscripciones",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1793740000000,
+      "tag": "0012_foto_autores",
+      "breakpoints": true
     }
   ]
 }

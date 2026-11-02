@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, CalendarClock, CheckCircle2, ChevronDown, CircleDot, ExternalLink, Eye, GalleryHorizontal, ImageIcon, LayoutDashboard, LayoutTemplate, Lock, Monitor, PencilLine, Save, Search, Smartphone, Tablet, Tags, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CalendarClock, CheckCircle2, ChevronDown, CircleDot, ExternalLink, Eye, GalleryHorizontal, ImageIcon, LayoutTemplate, Lock, Monitor, PencilLine, Save, Search, Smartphone, Tablet, Tags, X } from 'lucide-react'
 import { createContext, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Button, IconButton } from '../../components/ui/Button'
@@ -16,8 +16,6 @@ import { scrollIntoContainer } from '../../lib/scrollIntoContainer'
 import { useNow } from '../../lib/useNow'
 import { BREAKPOINTS } from '../notetemplates/catalog'
 import type { Breakpoint } from '../notetemplates/types'
-import { usePortada } from '../portada/portadaStoreContext'
-import { locationsByNote } from '../portada/selectors'
 import { ArticlePreview } from './ArticlePreview'
 import { NoteTemplateCard } from './NoteTemplateCard'
 import { CharCounter } from './CharCounter'
@@ -27,9 +25,13 @@ import { categoryTree } from '../taxonomy/model'
 import { useTaxonomy } from '../taxonomy/taxonomyStoreContext'
 import { withTaxonomyNames } from './taxonomyLinks'
 import { useContenidos } from './contenidosStoreContext'
-import { createEmbed, EMBED_TYPES, MAX_EMBEDS, normalizeEmbeds, removeAnchors } from './embeds'
+import { AccessPanel } from './AccessPanel'
+import { createEmbed, EMBED_TYPES, liveblogEmbedId, MAX_EMBEDS, normalizeEmbeds, removeAnchors } from './embeds'
 import { ImageField } from './ImageField'
+import { LiveblogPanel } from './LiveblogPanel'
+import { normalizeLiveblog } from './liveblog'
 import { NoteEmbedsPanel } from './NoteEmbedsPanel'
+import { normalizeNoteAccess } from './paywall'
 import { RichTextEditor, type EmbedInsertOptions, type RichTextApi } from './RichTextEditor'
 import { normalizePromo } from './promo'
 import { PromoPanel } from './PromoPanel'
@@ -51,7 +53,7 @@ import {
   type NoteField,
 } from './selectors'
 import { TagInput } from './TagInput'
-import type { Note, NoteEmbedType, NoteStatus } from './types'
+import type { Note, NoteContentType, NoteEmbedType, NoteStatus } from './types'
 import { editNoteProblem, inScope } from '../usuarios/access'
 import { NoAccess } from '../usuarios/RequireAccess'
 import { ROLES } from '../usuarios/model'
@@ -77,7 +79,7 @@ function focusField(field: NoteField) {
   el.focus({ preventScroll: true })
 }
 
-type PanelId = 'publicacion' | 'clasificacion' | 'diseno' | 'imagen' | 'promo' | 'seo' | 'portada'
+type PanelId = 'publicacion' | 'acceso' | 'clasificacion' | 'diseno' | 'imagen' | 'promo' | 'seo'
 
 /** Panel donde está cada campo (para abrirlo al señalar un error o una recomendación). */
 const PANEL_OF: Partial<Record<NoteField, PanelId>> = {
@@ -131,7 +133,6 @@ export function NoteEditorPage() {
 
 function NoteEditor({ initial, backTo, backLabel = 'Contenidos', justSavedAt }: { initial: Note | null; backTo: string; backLabel?: string; justSavedAt?: string }) {
   const { notes, saveNote } = useContenidos()
-  const { data } = usePortada()
   const toast = useToast()
   const confirm = useConfirm()
   const navigate = useNavigate()
@@ -152,7 +153,7 @@ function NoteEditor({ initial, backTo, backLabel = 'Contenidos', justSavedAt }: 
     // firmada por la sesión.
     const firstActive = categoryTree(categories).find(({ category }) => category.active && (!access.scope || access.scope.has(category.id)))?.category.id ?? ''
     const n = initial ?? createBlankNote(uid('nota'), new Date().toISOString(), { categoryId: firstActive, authorId: access.user.id, author: access.user.name })
-    return { ...n, embeds: normalizeEmbeds(n.embeds) }
+    return { ...n, embeds: normalizeEmbeds(n.embeds), access: normalizeNoteAccess(n.access) }
   })
   // Se decide con lo guardado (no con lo que se está editando).
   const readOnlyReason = isNew ? null : editNoteProblem(access, baseline)
@@ -199,6 +200,8 @@ function NoteEditor({ initial, backTo, backLabel = 'Contenidos', justSavedAt }: 
   // Nombres de categoría y tags al día con lo elegido (para la vista previa y el SEO).
   const authorName = useCallback((id: string) => usersById.get(id)?.name ?? '', [usersById])
   const formView = useMemo(() => withTaxonomyNames(form, index, authorName), [form, index, authorName])
+  // El acceso del formulario, ya normalizado al cargar; el respaldo es por si faltara en una nota vieja.
+  const noteAccess = form.access ?? normalizeNoteAccess(undefined)
   // La vista previa se actualiza sin frenar la escritura.
   const previewNote = useDeferredValue(formView)
   const dirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(baseline), [form, baseline])
@@ -208,13 +211,13 @@ function NoteEditor({ initial, backTo, backLabel = 'Contenidos', justSavedAt }: 
   const errorFields = FIELD_ORDER.filter((f) => errors[f])
   // Quién puede firmar: todos los usuarios no bloqueados (y el que ya firma la nota, aunque lo esté).
   const authorOptions = useMemo(() => users.filter((u) => u.status !== 'bloqueado' || u.id === form.authorId).sort((a, b) => a.name.localeCompare(b.name, 'es')), [users, form.authorId])
-  const locations = useMemo(() => locationsByNote(data).get(form.id) ?? [], [data, form.id])
   const words = wordCount(plainText(form.body))
 
   // Bloques insertados: la página coordina el panel y las marcas del texto (insertar en el cursor).
   const bodyApi = useRef<RichTextApi | null>(null)
   const [openEmbed, setOpenEmbed] = useState<string | null>(null)
   const embedList = useMemo(() => normalizeEmbeds(form.embeds), [form.embeds])
+  const liveblogBlockId = liveblogEmbedId(form)
   const openEmbedCard = (id: string) => {
     setOpenEmbed(id)
     requestAnimationFrame(() => document.getElementById(`embed-card-${id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
@@ -234,12 +237,21 @@ function NoteEditor({ initial, backTo, backLabel = 'Contenidos', justSavedAt }: 
   }
 
   const set = <K extends keyof Note>(key: K, value: Note[K]) => setForm((f) => ({ ...f, [key]: value }))
+  const setContentType = (contentType: NoteContentType) =>
+    setForm((f) => ({
+      ...f,
+      contentType,
+      liveblog:
+        contentType === 'liveblog'
+          ? normalizeLiveblog(f.liveblog) ?? { kind: 'general', status: 'live', startsAt: '', endsAt: '', location: '', virtualUrl: '', homeTeam: '', awayTeam: '', palette: { accent: '#dc2626', soft: '#fee2e2', text: '#7f1d1d' }, entries: [] }
+          : f.liveblog,
+    }))
   const setTitle = (title: string) =>
     setForm((f) => ({ ...f, title, slug: slugLocked ? f.slug : uniqueSlug(others.map((n) => n.slug), noteSlug(title)) }))
 
   const save = useCallback(
-    async (statusOverride?: NoteStatus) => {
-      if (readOnly) return
+    async (statusOverride?: NoteStatus, liveblogOverride?: Note['liveblog']) => {
+      if (readOnly) return false
       const candidate: Note = {
         ...formView,
         status: statusOverride ?? form.status,
@@ -249,6 +261,10 @@ function NoteEditor({ initial, backTo, backLabel = 'Contenidos', justSavedAt }: 
         imageAlt: form.imageAlt.trim(),
         imageCredit: form.imageCredit.trim(),
         seo: { title: form.seo.title.trim(), description: form.seo.description.trim() },
+        contentType: form.contentType,
+        // Acceso al contenido (§8.2): se guarda normalizado (tipo, plan, párrafos y mensaje).
+        access: normalizeNoteAccess(form.access),
+        liveblog: normalizeLiveblog(liveblogOverride ?? form.liveblog),
         // Promo: sin espacios de más; vacía = sin promo.
         promo: normalizePromo(
           form.promo && {
@@ -272,12 +288,12 @@ function NoteEditor({ initial, backTo, backLabel = 'Contenidos', justSavedAt }: 
         if (firstPanel) setOpenPanels([firstPanel])
         toast.error(`No se guardó: revisá ${fields.length === 1 ? '1 campo' : `${fields.length} campos`}.`)
         focus(fields[0])
-        return
+        return false
       }
       setSaving(true)
       const ok = await saveNote(candidate)
       setSaving(false)
-      if (!ok) return
+      if (!ok) return false
       setForm(candidate)
       setBaseline(candidate)
       setSlugLocked(true)
@@ -297,6 +313,7 @@ function NoteEditor({ initial, backTo, backLabel = 'Contenidos', justSavedAt }: 
         leaving.current = true
         navigate(`/contenidos/${candidate.id}`, { replace: true, state: { from: backTo.replace('/contenidos', ''), savedAt: stamp } })
       }
+      return true
     },
     [form, formView, readOnly, others, saveNote, toast, persisted, baseline.status, navigate, backTo, categoryIds, focus, withAccessErrors],
   )
@@ -443,9 +460,22 @@ function NoteEditor({ initial, backTo, backLabel = 'Contenidos', justSavedAt }: 
     </fieldset>
   )
 
+  const liveblogPanel =
+    form.contentType === 'liveblog' ? (
+      <fieldset disabled={readOnly} className="min-w-0">
+        <LiveblogPanel note={form} onChange={(liveblog) => set('liveblog', liveblog)} onPublishEntry={(liveblog) => save('publicada', liveblog)} hasEmbed={Boolean(liveblogBlockId)} />
+      </fieldset>
+    ) : null
+
   const panelList = (
     <>
       <Panel {...panelProps('publicacion')} title="Publicación" icon={CalendarClock}>
+        <Field label="Tipo de contenido" htmlFor="field-contentType" hint="Artículo normal o cobertura en vivo.">
+          <Select id="field-contentType" value={form.contentType} onChange={(e) => setContentType(e.target.value as NoteContentType)}>
+            <option value="articulo">Artículo</option>
+            <option value="liveblog">Cobertura en vivo (Liveblog)</option>
+          </Select>
+        </Field>
         <Field label="Estado" htmlFor="field-status" hint={canPublish ? NOTE_STATUS[form.status].help : `${NOTE_STATUS[form.status].help} Tu perfil no permite publicar ni programar: enviala a revisión.`}>
           <Select id="field-status" value={form.status} onChange={(e) => set('status', e.target.value as NoteStatus)}>
             {NOTE_STATUS_ORDER.map((s) => (
@@ -469,6 +499,10 @@ function NoteEditor({ initial, backTo, backLabel = 'Contenidos', justSavedAt }: 
             <dd className="text-ink-2">{formatDateTime(baseline.updatedAt)}</dd>
           </dl>
         )}
+      </Panel>
+
+      <Panel {...panelProps('acceso')} title="Acceso al contenido" icon={Lock} testId="access-card" badge={noteAccess.type === 'subscription' ? 'suscriptores' : noteAccess.type === 'registered' ? 'registrados' : undefined}>
+        <AccessPanel access={noteAccess} onChange={(a) => set('access', a)} />
       </Panel>
 
       <Panel {...panelProps('clasificacion')} title="Clasificación" icon={Tags}>
@@ -537,26 +571,6 @@ function NoteEditor({ initial, backTo, backLabel = 'Contenidos', justSavedAt }: 
         />
       </Panel>
 
-      <Panel {...panelProps('portada')} title="En portada" icon={LayoutDashboard} testId="portada-usage" badge={locations.length > 0 ? String(locations.length) : undefined}>
-        {locations.length === 0 ? (
-          <p className="text-xs text-ink-secondary">No está ubicada en ningún bloque manual. Puede aparecer en bloques automáticos si está publicada.</p>
-        ) : (
-          <>
-            <ul className="space-y-2">
-              {locations.map((l) => (
-                <li key={`${l.pageId}-${l.objectId}`} className="text-xs">
-                  <Link to={`/portada/contenido?pagina=${l.pageSlug}`} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline">
-                    <LayoutDashboard className="size-3.5" aria-hidden />
-                    {l.pageName} › {l.objectName}
-                  </Link>
-                  {l.tituloPortada && <p className="mt-0.5 text-ink-secondary">Título Portada: “{l.tituloPortada}”</p>}
-                </li>
-              ))}
-            </ul>
-            <Notice tone="info">Si cambiás el título o la bajada, la portada se actualiza, salvo donde haya un Título o Copete Portada propio: esos se conservan.</Notice>
-          </>
-        )}
-      </Panel>
     </>
   )
 
@@ -618,6 +632,7 @@ function NoteEditor({ initial, backTo, backLabel = 'Contenidos', justSavedAt }: 
           </Link>
           <span className="h-5 w-px bg-line-soft" aria-hidden />
           <h1 className="truncate text-base font-bold text-ink sm:text-lg">{isNew && !persisted ? 'Nueva noticia' : 'Editar noticia'}</h1>
+          {form.contentType === 'liveblog' && <Badge className="bg-danger-soft text-danger-ink ring-danger/20">Liveblog</Badge>}
           {persisted && <Badge className={NOTE_STATUS[liveStatus].className}>{NOTE_STATUS[liveStatus].label}</Badge>}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -681,6 +696,7 @@ function NoteEditor({ initial, backTo, backLabel = 'Contenidos', justSavedAt }: 
                 {readOnlyNotice}
                 {errorSummary}
                 {contentCard}
+                {liveblogPanel}
                 {embedsPanel}
               </div>
             </div>
@@ -697,6 +713,7 @@ function NoteEditor({ initial, backTo, backLabel = 'Contenidos', justSavedAt }: 
             {readOnlyNotice}
             {errorSummary}
             {contentCard}
+            {liveblogPanel}
             {embedsPanel}
             <div className="overflow-hidden rounded-lg border border-line-soft shadow-sm" role="region" aria-label="Propiedades de la noticia">
               {panels}

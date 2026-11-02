@@ -37,6 +37,7 @@ export function fromLegacyNote(legacy: LegacyNote): Note {
     ? structuredClone(demo)
     : {
         id: legacy.id,
+        contentType: 'articulo',
         volanta: '',
         title: '',
         copete: '',
@@ -59,6 +60,7 @@ export function fromLegacyNote(legacy: LegacyNote): Note {
       }
   return {
     ...base,
+    contentType: 'articulo',
     title: legacy.title,
     copete: legacy.copete ?? '',
     // El autor queda como texto: lo pasa a usuario la migración de Usuarios (ADR 0017).

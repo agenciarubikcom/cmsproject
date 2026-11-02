@@ -198,6 +198,12 @@ export function createDefaultSettings(): SiteSettings {
       titleTemplate: '%s | %sitio',
     },
     integrations: { googleAnalyticsId: '', tagManagerId: '', analytics: [], external: [] },
+    rss: {
+      main: { enabled: true, sitemap: true },
+      sections: { enabled: true, sitemap: false },
+      tags: { enabled: false, sitemap: false },
+      authors: { enabled: false, sitemap: false },
+    },
   }
 }
 

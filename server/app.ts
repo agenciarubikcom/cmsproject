@@ -20,6 +20,12 @@ import { registerPreviewRoutes } from './preview/routes'
 import { recordError } from './system/monitor'
 import { registerSystemRoutes } from './system/routes'
 import { registerMetricsRoutes } from './metrics/routes'
+import { createMailer } from './mail/mailer'
+import { registerDevMailRoutes } from './mail/routes'
+import { registerReaderRoutes } from './lectores/routes'
+import { createPaymentProvider } from './pagos'
+import type { PaymentProvider } from './pagos'
+import { registerSubscriptionRoutes } from './suscripciones/routes'
 import { MediaFiles } from './media/repo'
 
 interface Session {
@@ -33,7 +39,7 @@ interface Session {
 const LOGIN_FAIL = 'Mail o contraseña incorrectos.'
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
-export function buildApp(db: Db, opts: { logger?: boolean; mediaDir?: string; backupDir?: string } = {}) {
+export function buildApp(db: Db, opts: { logger?: boolean; mediaDir?: string; backupDir?: string; paymentProvider?: PaymentProvider } = {}) {
   // La dirección del lector la manda el servidor del sitio (X-Forwarded-For, que siempre reemplaza): solo
   // se le cree si el pedido viene de esta misma máquina (ADR 0037).
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1_048_576, trustProxy: ['127.0.0.1', '::1'] })
@@ -200,7 +206,7 @@ export function buildApp(db: Db, opts: { logger?: boolean; mediaDir?: string; ba
     const u = normalizeUser({ ...raw, id }, now)
     if (!u) return reply.code(422).send({ errors: { name: 'Faltan datos del usuario.' } })
     // Se valida lo que se escribió (la normalización descartaría en silencio un mail inválido).
-    const typed: CmsUser = { ...u, name: str(raw.name).trim(), email: str(raw.email).trim().toLowerCase(), bio: str(raw.bio).trim() }
+    const typed: CmsUser = { ...u, name: str(raw.name).trim(), email: str(raw.email).trim().toLowerCase(), photo: str(raw.photo), photoAlt: str(raw.photoAlt).trim(), bio: str(raw.bio).trim() }
     const prev = s.data.users.find((x) => x.id === id)
     // Sin permiso de administrar usuarios, solo los datos propios (no perfil, estado ni secciones).
     if (!canManage(s) && (typed.id !== s.user.id || !prev || prev.role !== typed.role || prev.status !== typed.status || prev.categoryIds.join() !== typed.categoryIds.join())) {
@@ -290,6 +296,14 @@ export function buildApp(db: Db, opts: { logger?: boolean; mediaDir?: string; ba
   registerSystemRoutes(app, db, requireSession, { mediaDir: opts.mediaDir ?? config.mediaDir, backupDir: opts.backupDir ?? config.backupDir })
   // --- Métricas propias del sitio, sin cookies (ADR 0038) ---
   registerMetricsRoutes(app, db, requireSession)
+  // --- Correo de la cuenta de lector: buzón de desarrollo mientras no haya servidor de correo ---
+  const mailer = createMailer()
+  registerDevMailRoutes(app, mailer)
+  // --- Cuentas de lector del sitio (spec de usuarios, paywall y suscripciones, etapa 1) ---
+  registerReaderRoutes(app, db, mailer)
+  // --- Planes, suscripciones y pagos (etapa 2): con credenciales de PayPal o el simulador local ---
+  const paymentProvider = opts.paymentProvider ?? createPaymentProvider()
+  registerSubscriptionRoutes(app, db, requireSession, paymentProvider)
 
   app.setErrorHandler((err, req, reply) => {
     app.log.error(err)

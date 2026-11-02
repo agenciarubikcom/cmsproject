@@ -4,6 +4,7 @@
 import { normalizeEmbeds } from '../contenidos/embeds'
 import { CONTEXT_VALUE, type SelectionConfig } from '../contenidos/selection'
 import type { Note, StoredNote } from '../contenidos/types'
+import { allElements } from '../notetemplates/model'
 import type { NoteTemplate } from '../notetemplates/types'
 import type { BlockDesign, PortadaDoc } from '../portada/types'
 import type { ModuleDefinition } from '../reutilizables/types'
@@ -67,9 +68,7 @@ export function taxonomyReferences(kind: TaxonomyKind, id: string, src: UsageSou
     for (const e of normalizeEmbeds(n.embeds)) if (e.type !== 'banner' && filterUses(e.selection, kind, id)) out.push(`Bloque “${e.title || 'sin título'}” en la nota “${n.title || 'Sin título'}”`)
   }
   for (const t of src.templates) {
-    for (const r of t.regions)
-      for (const c of r.columns)
-        for (const el of c.elements) if (el.type === 'noticias' && filterUses(el.config.selection, kind, id)) out.push(`Plantilla de nota “${t.name}”: ${el.config.title || 'lista de noticias'}`)
+    for (const el of allElements(t)) if (el.type === 'noticias' && filterUses(el.config.selection, kind, id)) out.push(`Plantilla de nota “${t.name}”: ${el.config.title || 'lista de noticias'}`)
   }
   for (const m of src.modules ?? []) {
     if (filterUses(m.news.selection, kind, id)) out.push(`Módulo “${m.name}”: filtro de noticias`)

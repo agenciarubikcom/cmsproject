@@ -1,6 +1,7 @@
-// Plantillas de notas (ADR 0010). Definen CÓMO se ve una nota: regiones, columnas, elementos y
-// estilos. Nunca guardan contenido editorial (títulos, textos, imágenes): eso es de la nota.
+// Plantillas de notas (ADR 0010). Definen CÓMO se ve una nota: regiones, columnas o grillas,
+// elementos y estilos. Nunca guardan contenido editorial (títulos, textos, imágenes): eso es de la nota.
 import type { SelectionConfig } from '../contenidos/selection'
+import type { BlockDesign, BlockLayoutConfig, TileLayout } from '../portada/types'
 
 export type Breakpoint = 'desktop' | 'tablet' | 'mobile'
 
@@ -13,6 +14,8 @@ export type ElementType =
   | 'metadatos'
   | 'seccion'
   | 'tags'
+  /** Iconos para compartir la nota en redes sociales. */
+  | 'redes'
   | 'imagen'
   | 'cuerpo'
   | 'noticias'
@@ -74,6 +77,8 @@ export interface PageStyles {
 /** Estilos de una región. Vacío = hereda de la plantilla. */
 export interface RegionStyle {
   bg?: string
+  /** Usa la imagen principal del artículo como fondo de la región. */
+  bgImageFrom?: 'imagen-principal'
   text?: string
   textSecondary?: string
   paddingY?: number
@@ -110,6 +115,10 @@ export type NewsPreset = 'relacionadas' | 'seccion' | 'autor'
 export interface ElementConfig {
   /** metadatos: qué datos muestra. */
   showAuthor?: boolean
+  /** metadatos: mostrar el nombre del autor. */
+  showAuthorName?: boolean
+  /** metadatos: mostrar la foto del autor. */
+  showAuthorPhoto?: boolean
   showDate?: boolean
   showUpdated?: boolean
   showReading?: boolean
@@ -134,8 +143,15 @@ export interface ElementConfig {
   copyOf?: string
   /** espacio (px) */
   height?: number
-  /** tags: mostrar como “#tag” */
+  /** tags: compatibilidad con datos viejos; ya no se usa en el render. */
   hashPrefix?: boolean
+  /** redes: qué redes se ofrecen para compartir la nota. */
+  showWhatsapp?: boolean
+  showFacebook?: boolean
+  showX?: boolean
+  showTelegram?: boolean
+  /** redes: botón para copiar el enlace. */
+  showCopy?: boolean
   /** cabecera-sitio: el nombre de la sección debajo del logo (apagado: solo logo y menú, como en General). */
   showSection?: boolean
   /** seccion-encabezado: qué muestra además del nombre. */
@@ -176,10 +192,39 @@ export interface TemplateColumn {
   elements: ElementInstance[]
 }
 
+export type RegionMode = 'columnas' | 'grilla'
+
+export interface RegionCell {
+  id: string
+  layout: TileLayout
+  elements: ElementInstance[]
+}
+
+export interface RegionGrid {
+  cells: RegionCell[]
+  config: BlockLayoutConfig
+  design: BlockDesign
+}
+
+export type TemplateContainer = TemplateColumn | RegionCell
+
 export interface TemplateRegion {
   id: string
   name: string
+  /**
+   * Posición y tamaño en la estructura de 12 columnas (mismo modelo que las regiones de Portada,
+   * ADR 0005): `x` = columna inicial, `y` = fila, `span` = ancho en columnas y `h` = alto en filas.
+   * En escritorio las regiones van lado a lado; por debajo de 1024 px se apilan en orden de lectura.
+   */
+  x: number
+  y: number
+  span: number
+  h: number
   columns: TemplateColumn[]
+  /** 'grilla': usa celdas posicionables como los módulos reutilizables. */
+  mode?: RegionMode
+  /** Solo en modo grilla. */
+  grid?: RegionGrid
   style: RegionStyle
   hidden: Breakpoint[]
   /** En tablet: mantener las columnas o apilarlas. En móvil siempre se apilan. */
@@ -195,6 +240,10 @@ export interface NoteTemplate {
   /** 'articulo': página de una nota. 'seccion': página de una categoría (ADR 0020). Las de portada viven en Portada. */
   pageType: TemplatePageKind
   active: boolean
+  /** Cabecera del sitio (General): siempre visible salvo que el diseño la deshabilite. */
+  showHeader: boolean
+  /** Pie del sitio (General): siempre visible salvo que el diseño lo deshabilite. */
+  showFooter: boolean
   regions: TemplateRegion[]
   styles: PageStyles
   createdAt: string

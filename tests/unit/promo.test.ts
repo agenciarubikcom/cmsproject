@@ -1,6 +1,6 @@
 // Promo de una nota (ADR 0014): enlaces de YouTube, datos seguros y prioridad al mostrar.
 import { describe, expect, it } from 'vitest'
-import { formatClock, normalizePromo, parseClock, promoTitleStyle, parseYouTube, promoErrors, promoView, segmentEnd, youTubeLoopSrc, youTubePlayerInfo, youTubePlayingFromMessage } from '../../src/features/contenidos/promo'
+import { formatClock, normalizePromo, parseClock, promoTitleStyle, parseVideoUrl, parseYouTube, promoErrors, promoView, segmentEnd, youTubeLoopSrc, youTubePlayerInfo, youTubePlayingFromMessage } from '../../src/features/contenidos/promo'
 import { displayCopete, displayKicker, displayMedia, displayTitle, displayTitleStyle, hasMedia, type ResolvedItem } from '../../src/features/portada/selectors'
 import type { Note } from '../../src/features/contenidos/types'
 
@@ -31,6 +31,26 @@ describe('enlaces de YouTube', () => {
     const src = new URL(youTubeLoopSrc({ provider: 'youtube', id: 'aqz-KE-bpKQ', start: 30, length: 0 }))
     expect(src.origin + src.pathname).toBe('https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ')
     expect(Object.fromEntries(src.searchParams)).toMatchObject({ autoplay: '1', mute: '1', loop: '1', playlist: 'aqz-KE-bpKQ', controls: '0', playsinline: '1', start: '30' })
+  })
+})
+
+describe('clip propio por URL directa', () => {
+  it('acepta una URL https a un archivo .mp4/.webm (con parámetros, como URLs firmadas)', () => {
+    expect(parseVideoUrl('https://cdn.ejemplo.com/video.mp4')).toBe('https://cdn.ejemplo.com/video.mp4')
+    expect(parseVideoUrl('  https://cdn.ejemplo.com/a/b.webm  ')).toBe('https://cdn.ejemplo.com/a/b.webm')
+    expect(parseVideoUrl('https://cdn.ejemplo.com/video.MP4?token=abc')).toBe('https://cdn.ejemplo.com/video.MP4?token=abc')
+  })
+  it('rechaza lo que no es una dirección de video segura', () => {
+    for (const bad of ['http://cdn.ejemplo.com/video.mp4', 'https://cdn.ejemplo.com/video.mov', 'https://cdn.ejemplo.com/video', 'https://youtu.be/aqz-KE-bpKQ', 'javascript:alert(1)', '/local/video.mp4', 'video.mp4', ''])
+      expect(parseVideoUrl(bad), bad).toBeNull()
+  })
+  it('se guarda como clip y excluye al video de YouTube', () => {
+    expect(normalizePromo({ clip: 'https://cdn.ejemplo.com/video.mp4', title: 'T' })).toEqual({ title: 'T', clip: 'https://cdn.ejemplo.com/video.mp4' })
+    expect(normalizePromo({ clip: 'https://cdn.ejemplo.com/video.mp4', video: { provider: 'youtube', id: 'aqz-KE-bpKQ' } })).toEqual({ clip: 'https://cdn.ejemplo.com/video.mp4' })
+    expect(normalizePromo({ clip: 'javascript:alert(1)', title: 'T' })).toEqual({ title: 'T' })
+  })
+  it('al mostrar, el clip (incluida la URL) tiene prioridad sobre el video', () => {
+    expect(promoView(note({ clip: 'https://cdn.ejemplo.com/video.mp4', video: { provider: 'youtube', id: 'aqz-KE-bpKQ' } }))).toMatchObject({ clip: 'https://cdn.ejemplo.com/video.mp4', video: undefined })
   })
 })
 

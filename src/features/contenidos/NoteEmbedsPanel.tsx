@@ -34,6 +34,7 @@ export function NoteEmbedsPanel({ note, notes, onChange, open, onOpen: setOpen, 
   const anchors = anchorIds(note.body)
   const { options } = useSelectionOptions()
   const others = useMemo(() => notes.filter((n) => n.id !== note.id).sort((a, b) => Date.parse(b.date) - Date.parse(a.date)), [notes, note.id])
+  const hasLiveblog = embeds.some((embed) => embed.type === 'liveblog')
 
   const update = (id: string, patch: Partial<NoteEmbed>) => onChange(embeds.map((e) => (e.id === id ? { ...e, ...patch } : e)))
   const move = (i: number, delta: -1 | 1) => {
@@ -167,6 +168,10 @@ export function NoteEmbedsPanel({ note, notes, onChange, open, onOpen: setOpen, 
                         ))}
                       </Select>
                     </Field>
+                  ) : e.type === 'liveblog' ? (
+                    <p className="rounded-md bg-canvas px-3 py-2 text-xs text-ink-secondary">
+                      Este bloque muestra el timeline de la cobertura en vivo de la nota. Las actualizaciones, el estado y los colores se editan en el panel “Liveblog”. Si no lo insertás en el cuerpo, el sitio lo muestra al final de la nota.
+                    </p>
                   ) : (
                     <>
                       <p className="text-xs text-ink-secondary">{EMBED_TYPES[e.type].help} “La de la nota” toma la sección, el autor o los tags de esta nota; la propia nota nunca se repite.</p>
@@ -248,13 +253,13 @@ export function NoteEmbedsPanel({ note, notes, onChange, open, onOpen: setOpen, 
           <span className="mb-1 block text-[11px] font-semibold text-ink-secondary">Tipo de bloque</span>
           <Select value={newType} onChange={(e) => setNewType(e.target.value as NoteEmbedType)} data-testid="embed-new-type">
             {(Object.keys(EMBED_TYPES) as NoteEmbedType[]).map((t) => (
-              <option key={t} value={t}>
+              <option key={t} value={t} disabled={t === 'liveblog' && hasLiveblog}>
                 {EMBED_TYPES[t].label}
               </option>
             ))}
           </Select>
         </label>
-        <Button onClick={add} disabled={embeds.length >= MAX_EMBEDS} data-testid="embed-add">
+        <Button onClick={add} disabled={embeds.length >= MAX_EMBEDS || (newType === 'liveblog' && hasLiveblog)} data-testid="embed-add">
           <Plus className="size-4" aria-hidden /> Insertar bloque
         </Button>
       </div>

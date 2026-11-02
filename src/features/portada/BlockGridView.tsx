@@ -105,6 +105,8 @@ export function GridCellsView({
   layouts = { desktop: 'desktop', tablet: 'tablet', mobile: 'mobile' },
   density = 'normal',
   rowHeight = 44,
+  clipCells = true,
+  contentRows = false,
 }: {
   entries: GridCellEntry[]
   config: BlockLayoutConfig
@@ -112,6 +114,8 @@ export function GridCellsView({
   layouts?: Record<Breakpoint, Breakpoint>
   density?: 'normal' | 'compacta'
   rowHeight?: number
+  clipCells?: boolean
+  contentRows?: boolean
 }) {
   const all = entries.map((e) => e.item)
   const cellsOf = { desktop: effectiveLayout(all, config, 'desktop').cells, tablet: effectiveLayout(all, config, 'tablet').cells, mobile: effectiveLayout(all, config, 'mobile').cells }
@@ -120,7 +124,11 @@ export function GridCellsView({
   const mobile = cellsOf[layouts.mobile]
   const forced = breakpoint && breakpoint !== 'auto' ? cellsOf[breakpoint] : null
   return (
-    <div className="block-grid" style={{ '--block-row': `${rowHeight}px`, '--block-gap': density === 'compacta' ? '6px' : '12px' } as CSSProperties} data-testid="block-grid">
+    <div
+      className="block-grid"
+      style={{ '--block-row': `${rowHeight}px`, '--block-rows': contentRows ? `minmax(${rowHeight}px, auto)` : `${rowHeight}px`, '--block-gap': density === 'compacta' ? '6px' : '12px' } as CSSProperties}
+      data-testid="block-grid"
+    >
       {entries.map(({ item, node, className = '' }) => {
         const id = item.id ?? item.noteId
         const cell = forced?.get(id)
@@ -129,8 +137,9 @@ export function GridCellsView({
             ? { gridColumn: `${cell.x + 1} / span ${cell.w}`, gridRow: `${cell.y + 1} / span ${cell.h}` }
             : {}
           : ({ ...cellVars('d', desktop.get(id)), ...cellVars('t', tablet.get(id)), ...cellVars('m', mobile.get(id)) } as CSSProperties)
+        const baseClass = forced ? `min-w-0${clipCells ? ' overflow-hidden' : ''}` : clipCells ? 'block-tile' : 'block-cell'
         return (
-          <div key={id} className={`${forced ? 'min-w-0 overflow-hidden' : 'block-tile'} ${className}`} style={style} data-testid={`tile-${id}`}>
+          <div key={id} className={`${baseClass} ${className}`.trim()} style={style} data-testid={`tile-${id}`}>
             {node}
           </div>
         )

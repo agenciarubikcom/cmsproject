@@ -4,6 +4,7 @@
 import type { MetaDescriptor } from 'react-router'
 import { isMediaRef, mediaIdOf } from '../lib/mediaRef'
 import type { MediaAsset } from '../features/archivos/types'
+import { liveblogEntryAnchorId, liveblogEntryAuthorIds, liveblogEntryText, normalizeLiveblog, noteActivityAt, publishedLiveblogEntries } from '../features/contenidos/liveblog'
 import type { StoredNote } from '../features/contenidos/types'
 import { applyTitleTemplate } from '../features/general/theme'
 import type { SiteSettings } from '../features/general/types'
@@ -80,15 +81,52 @@ function commonMeta({ settings, title, description, path, image, type }: CommonM
   ]
 }
 
+function articleJsonLd(args: {
+  base: string
+  path: string
+  note: StoredNote
+  title: string
+  description: string
+  image: string | null
+  section?: Category
+  author?: CmsUser
+  logo: string | null
+  location?: string
+  /** Nota con acceso restringido: el JSON-LD lo declara (§12). */
+  restricted?: boolean
+  settings: SiteSettings
+}) {
+  const { base, path, note, title, description, image, section, author, logo, location, restricted, settings } = args
+  const modifiedAt = noteActivityAt(note)
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    '@id': `${absoluteUrl(base, path)}#article`,
+    url: absoluteUrl(base, path),
+    headline: clip(title, 110),
+    description: clip(description, 300),
+    ...(image ? { image: [image] } : {}),
+    datePublished: note.date,
+    dateModified: modifiedAt,
+    ...(section ? { articleSection: section.name } : {}),
+    ...(restricted ? { isAccessibleForFree: false } : {}),
+    ...(location ? { contentLocation: { '@type': 'Place', name: location } } : {}),
+    ...(author ? { author: [{ '@type': 'Person', name: author.name }] } : {}),
+    publisher: { '@type': 'Organization', name: siteName(settings), ...(logo ? { logo: { '@type': 'ImageObject', url: logo } } : {}) },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': absoluteUrl(base, path) },
+    inLanguage: settings.seo.language || settings.identity.language || 'es',
+  }
+}
+
 /** Páginas que no son notas (Home, páginas de Portada, secciones, no encontrada). */
 export function pageMeta(settings: SiteSettings, opts: { title: string; description?: string; path: string; noindex?: boolean }): MetaDescriptor[] {
   return [...commonMeta({ settings, title: opts.title, description: opts.description ?? '', path: opts.path, type: 'website' }), ...(opts.noindex ? [{ name: 'robots', content: 'noindex' }] : [])]
 }
 
-/** Una noticia: metadatos de artículo y JSON-LD `NewsArticle`. */
+/** Una noticia: metadatos de artículo y JSON-LD. En liveblog, conserva `NewsArticle` y suma `LiveBlogPosting`. */
 export function noteMeta(
   settings: SiteSettings,
-  data: { note: StoredNote; categories: Category[]; users: CmsUser[]; media: Pick<MediaAsset, 'id'>[] },
+  data: { note: StoredNote; categories: Category[]; users: CmsUser[]; media: Pick<MediaAsset, 'id'>[]; restricted?: boolean },
 ): MetaDescriptor[] {
   const { note } = data
   const base = siteBase(settings)
@@ -99,24 +137,85 @@ export function noteMeta(
   const section = data.categories.find((c) => c.id === note.categoryId)
   const author = data.users.find((u) => u.id === note.authorId)
   const logo = shareImage(settings.identity.logo, base, data.media)
-  const ld = {
-    '@context': 'https://schema.org',
-    '@type': 'NewsArticle',
-    headline: clip(note.title, 110),
-    description: clip(description, 300),
-    ...(image ? { image: [image] } : {}),
-    datePublished: note.date,
-    dateModified: note.updatedAt || note.date,
-    ...(section ? { articleSection: section.name } : {}),
-    ...(author ? { author: [{ '@type': 'Person', name: author.name }] } : {}),
-    publisher: { '@type': 'Organization', name: siteName(settings), ...(logo ? { logo: { '@type': 'ImageObject', url: logo } } : {}) },
-    mainEntityOfPage: { '@type': 'WebPage', '@id': absoluteUrl(base, path) },
-    inLanguage: settings.seo.language || settings.identity.language || 'es',
-  }
+  const liveblog = normalizeLiveblog(note.liveblog)
+  const modifiedAt = noteActivityAt(note)
+  const relatedEventId = liveblog?.kind === 'deportivo' || liveblog?.kind === 'evento_virtual' ? `${absoluteUrl(base, path)}#event` : null
+  const liveUpdates = publishedLiveblogEntries(note).map((entry) => {
+    const entryAuthors = liveblogEntryAuthorIds(entry)
+      .map((id) => data.users.find((user) => user.id === id))
+      .filter((user): user is CmsUser => Boolean(user))
+    return {
+      '@type': 'BlogPosting',
+      '@id': `${absoluteUrl(base, path)}#update-${entry.id}`,
+      url: `${absoluteUrl(base, path)}#${liveblogEntryAnchorId(entry.id)}`,
+      ...(entry.headline ? { headline: clip(entry.headline, 110) } : {}),
+      articleBody: clip(liveblogEntryText(entry), 5000),
+      datePublished: entry.publishedAt,
+      dateModified: entry.updatedAt || entry.publishedAt,
+      ...(entryAuthors.length ? { author: entryAuthors.map((entryAuthor) => ({ '@type': 'Person', name: entryAuthor.name })) } : {}),
+    }
+  })
+  const isLiveblog = note.contentType === 'liveblog'
+  const articleLd = articleJsonLd({ base, path, note, title, description, image, section, author, logo, location: liveblog?.kind === 'evento_virtual' ? undefined : liveblog?.location, restricted: data.restricted, settings })
+  const relatedEventLd =
+    liveblog?.kind === 'deportivo'
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'SportsEvent',
+          '@id': relatedEventId,
+          name: clip(title, 110),
+          description: clip(description, 300),
+          startDate: liveblog.startsAt || note.date,
+          ...(liveblog.endsAt ? { endDate: liveblog.endsAt } : {}),
+          ...(liveblog.location ? { location: { '@type': 'Place', name: liveblog.location } } : {}),
+          ...(liveblog.homeTeam ? { homeTeam: { '@type': 'SportsTeam', name: liveblog.homeTeam } } : {}),
+          ...(liveblog.awayTeam ? { awayTeam: { '@type': 'SportsTeam', name: liveblog.awayTeam } } : {}),
+        }
+      : liveblog?.kind === 'evento_virtual'
+        ? {
+            '@context': 'https://schema.org',
+            '@type': 'Event',
+            '@id': relatedEventId,
+            name: clip(title, 110),
+            description: clip(description, 300),
+            startDate: liveblog.startsAt || note.date,
+            ...(liveblog.endsAt ? { endDate: liveblog.endsAt } : {}),
+            eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
+            ...(liveblog.virtualUrl ? { location: { '@type': 'VirtualLocation', url: liveblog.virtualUrl } } : {}),
+          }
+      : null
+  const ld = isLiveblog
+    ? [
+        articleLd,
+        {
+        '@context': 'https://schema.org',
+        '@type': 'LiveBlogPosting',
+        '@id': `${absoluteUrl(base, path)}#liveblog`,
+        url: absoluteUrl(base, path),
+        mainEntityOfPage: { '@type': 'WebPage', '@id': absoluteUrl(base, path) },
+        headline: clip(title, 110),
+        description: clip(description, 300),
+        ...(image ? { image: [image] } : {}),
+        datePublished: note.date,
+        dateModified: modifiedAt,
+        ...(liveblog?.startsAt ? { coverageStartTime: liveblog.startsAt } : {}),
+        ...(liveblog?.endsAt ? { coverageEndTime: liveblog.endsAt } : {}),
+        ...(section ? { articleSection: section.name } : {}),
+        ...(data.restricted ? { isAccessibleForFree: false } : {}),
+        ...(liveblog?.kind !== 'evento_virtual' && liveblog?.location ? { contentLocation: { '@type': 'Place', name: liveblog.location } } : {}),
+        ...(relatedEventId ? { about: { '@id': relatedEventId } } : {}),
+        ...(author ? { author: [{ '@type': 'Person', name: author.name }] } : {}),
+        publisher: { '@type': 'Organization', name: siteName(settings), ...(logo ? { logo: { '@type': 'ImageObject', url: logo } } : {}) },
+        inLanguage: settings.seo.language || settings.identity.language || 'es',
+        ...(liveUpdates.length ? { liveBlogUpdate: liveUpdates } : {}),
+      },
+      ...(relatedEventLd ? [relatedEventLd] : []),
+      ]
+    : articleLd
   return [
     ...commonMeta({ settings, title, description, path, image, type: 'article' }),
     { property: 'article:published_time', content: note.date },
-    { property: 'article:modified_time', content: note.updatedAt || note.date },
+    { property: 'article:modified_time', content: modifiedAt },
     ...(section ? [{ property: 'article:section', content: section.name }] : []),
     ...(author ? [{ name: 'author', content: author.name }] : []),
     { 'script:ld+json': ld },
@@ -128,4 +227,11 @@ export function sitemapXml(base: string, entries: { path: string; lastmod?: stri
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   const urls = entries.map((e) => `  <url><loc>${esc(absoluteUrl(base, e.path))}</loc>${e.lastmod ? `<lastmod>${esc(e.lastmod)}</lastmod>` : ''}</url>`).join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`
+}
+
+/** Índice de sitemaps: permite publicar varios mapas y prender o apagar subíndices. */
+export function sitemapIndexXml(base: string, entries: { path: string; lastmod?: string }[]): string {
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const items = entries.map((e) => `  <sitemap><loc>${esc(absoluteUrl(base, e.path))}</loc>${e.lastmod ? `<lastmod>${esc(e.lastmod)}</lastmod>` : ''}</sitemap>`).join('\n')
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items}\n</sitemapindex>\n`
 }

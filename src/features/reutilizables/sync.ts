@@ -8,6 +8,7 @@
 // - ancla sin colocación (nueva o duplicada) → se crea; si es una copia, con los ajustes del original.
 // Es idempotente: con los mismos datos devuelve lo mismo y `changed: false`.
 import type { NoteTemplate } from '../notetemplates/types'
+import { regionContainers } from '../notetemplates/model'
 import type { PortadaDoc } from '../portada/types'
 import type { ModulePlacement, PlacementTarget } from './types'
 
@@ -37,7 +38,7 @@ export function noteTemplateAnchors(templates: Array<Pick<NoteTemplate, 'id' | '
   const out: Anchor[] = []
   for (const t of templates) {
     for (const r of t.regions) {
-      for (const c of r.columns) {
+      for (const c of regionContainers(r)) {
         c.elements.forEach((e, order) => {
           if (e.type === 'modulo') out.push({ id: e.id, moduleId: e.config.moduleId ?? '', copyOf: e.config.copyOf, target: { kind: 'nota', templateId: t.id, regionId: r.id, columnId: c.id }, order })
         })

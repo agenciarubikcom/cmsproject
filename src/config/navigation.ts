@@ -5,9 +5,10 @@ import {
   DatabaseBackup,
   BarChart3,
   Bell,
-  FileSpreadsheet,
+  CreditCard,
   FileText,
   FolderOpen,
+  Home,
   LayoutDashboard,
   LayoutTemplate,
   Menu as MenuIcon,
@@ -21,7 +22,6 @@ import {
   ShieldCheck,
   Tags,
   Users,
-  Vote,
   type LucideIcon,
   PanelsTopLeft,
 } from 'lucide-react'
@@ -29,7 +29,6 @@ import {
 import type { PermissionId } from '../features/usuarios/types'
 
 export const APP_NAME = 'Redacción CMS'
-export const APP_TAGLINE = 'Prototipo local · datos de demostración'
 
 export interface NavModule {
   id: string
@@ -61,6 +60,7 @@ export const NAVIGATION: NavGroup[] = [
   {
     label: 'Editorial',
     modules: [
+      m('inicio', 'Inicio', Home, 'Resumen: tus últimas noticias, las métricas del sitio y lo próximo a publicar.', 'disponible'),
       m('portada', 'Portada', LayoutDashboard, 'Editor visual de páginas, templates, regiones y objetos.', 'disponible', ['portada.editar', 'portada.estructura']),
       m('contenidos', 'Contenidos', FileText, 'Listado, alta y edición de noticias con editor enriquecido.', 'disponible', ['contenidos.crear', 'contenidos.editar']),
       m('tags', 'Tags', Tags, 'Etiquetas para clasificar y relacionar contenidos.', 'disponible', ['taxonomia.gestionar']),
@@ -80,11 +80,10 @@ export const NAVIGATION: NavGroup[] = [
   {
     label: 'Distribución',
     modules: [
-      m('rss', 'RSS', Rss, 'Feeds de salida por sección o criterio.'),
+      m('rss', 'RSS', Rss, 'Feeds públicos del sitio y sus sitemaps asociados.', 'disponible', ['general.gestionar']),
       m('envios', 'Envíos', Send, 'Newsletters y envíos programados.'),
       m('banners', 'Banners', Megaphone, 'Posiciones publicitarias: imágenes con enlace y código de proveedores.', 'disponible', ['banners.gestionar']),
-      m('encuestas', 'Encuestas', Vote, 'Encuestas embebibles en notas y portada.'),
-      m('integraciones', 'Integraciones', Plug, 'Conexiones con servicios externos.'),
+      m('integraciones', 'Integraciones', Plug, 'Importadores y conexiones con servicios externos, como WordPress XML.', 'disponible', ['contenidos.crear', 'contenidos.editar']),
     ],
   },
   {
@@ -92,11 +91,10 @@ export const NAVIGATION: NavGroup[] = [
     modules: [
       m('usuarios', 'Usuarios', Users, 'Equipo editorial: quién entra, con qué perfil y en qué secciones. También son los autores de las notas.', 'disponible', ['usuarios.gestionar']),
       m('perfiles', 'Perfiles', ShieldCheck, 'Qué puede hacer cada perfil (permisos por módulo).', 'disponible', ['usuarios.gestionar']),
-      m('spreadsheet', 'Spreadsheet', FileSpreadsheet, 'Planillas de datos reutilizables.'),
-      m('reporte-productividad', 'Reporte de productividad', BarChart3, 'Métricas de producción por autor y sección.'),
       m('general', 'General', Settings, 'Configuración global del sitio: identidad, tema, tipografías, layout y SEO.', 'disponible', ['general.gestionar']),
       m('datos', 'Respaldo de datos', DatabaseBackup, 'Qué hay guardado, exportar e importar en JSON y copias de respaldo.', 'disponible', ['datos.gestionar']),
       m('metricas', 'Métricas', BarChart3, 'Visitas del sitio: por día, notas y secciones más leídas, de dónde llegan y desde qué dispositivo.', 'disponible', ['metricas.ver']),
+      m('suscripciones', 'Suscripciones', CreditCard, 'Planes del sitio, lectores suscriptos, pagos y avisos del proveedor de pagos.', 'disponible', ['suscripciones.gestionar']),
       m('sistema', 'Estado del sistema', Activity, 'Base de datos, disco, copias de seguridad y registro de errores.', 'disponible', ['sistema.ver']),
       m('novedades', 'Novedades', Bell, 'Cambios y anuncios del sistema.'),
     ],

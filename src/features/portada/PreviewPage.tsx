@@ -48,13 +48,14 @@ export function PreviewPage() {
           </p>
         )}
       </div>
-      {/* Sitio ficticio con la configuración de General: ancho del contenedor, márgenes, colores, fuentes, cabecera y pie. */}
-      <div className="mx-auto bg-site-bg font-site-body text-site-text shadow" style={{ maxWidth: 'var(--site-container)' }} data-testid="preview" data-breakpoint={bp}>
-        <SiteMenuHeader pageType={pageTypeOf(page)} page={page} settings={settings} subtitle={`${page.name} · vista previa del borrador`} />
-        <div className="py-6" style={{ paddingInline: 'var(--site-margin)' }}>
+      {/* Sitio ficticio con la configuración de General: la cabecera y el pie van a todo el ancho; el
+          contenido de la portada queda centrado dentro del contenedor del sitio. */}
+      <div className="bg-site-bg font-site-body text-site-text shadow" data-testid="preview" data-breakpoint={bp}>
+        {template.showHeader !== false && <SiteMenuHeader pageType={pageTypeOf(page)} page={page} settings={settings} subtitle={`${page.name} · vista previa del borrador`} />}
+        <div className="mx-auto py-6" style={{ maxWidth: 'var(--site-container)', paddingInline: 'var(--site-margin)' }}>
           <SiteLayout container={page} bp={bp} siteBackground={settings.theme.light.background} />
         </div>
-        <SiteFooter settings={settings} />
+        {template.showFooter !== false && <SiteFooter settings={settings} />}
       </div>
     </div>
   )

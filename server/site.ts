@@ -82,17 +82,37 @@ app.use(express.static(join(dist, 'client'), { maxAge: '1h' }))
 
 /** Lo único que el navegador puede mandar (POST) a la API pública: errores (ADR 0037) y visitas (ADR 0038). */
 const PUBLIC_POSTS = new Set(['/api/public/client-error', '/api/public/hit'])
+/** La cuenta de lector del sitio (§4): sus pedidos llevan la cookie y el origen, como los del panel. */
+const READER_API = '/api/readers/'
+/**
+ * El aviso del medio de pago (§7.4): lo llama el proveedor desde internet, no el navegador. Se reenvía
+ * tal cual (cuerpo y cabeceras de la firma) porque la API lo verifica; la dirección pública la registra
+ * el medio en su configuración, así que tiene que entrar por acá.
+ */
+const PAYPAL_WEBHOOK = '/api/webhooks/paypal'
+/** Cabeceras con las que el proveedor firma el aviso: sin ellas no se puede verificar (§7.4). */
+const PAYPAL_SIGNATURE_HEADERS = ['paypal-transmission-id', 'paypal-transmission-time', 'paypal-transmission-sig', 'paypal-cert-url', 'paypal-auth-algo', 'correlation-id']
 
 app.use('/api', (req, res) => {
-  const post = req.method === 'POST' && PUBLIC_POSTS.has(req.originalUrl.split('?')[0])
-  if (!req.originalUrl.startsWith('/api/public/') || (req.method !== 'GET' && req.method !== 'HEAD' && !post)) {
+  const path = req.originalUrl.split('?')[0]
+  const reader = path.startsWith(READER_API)
+  const webhook = path === PAYPAL_WEBHOOK
+  const post = req.method === 'POST' && (PUBLIC_POSTS.has(path) || reader || webhook)
+  const read = req.method === 'GET' || req.method === 'HEAD'
+  if ((!req.originalUrl.startsWith('/api/public/') && !reader && !webhook) || (!read && !post)) {
     res.status(404).json({ error: 'No encontrado.' })
     return
   }
-  // Sin cookies: la API pública no las necesita. De lo que manda el navegador pasan solo el tipo de
-  // contenido, el origen (la API lo controla), el navegador (para descartar robots) y quién lo pidió.
+  // Sin cookies: la API pública no las necesita; la cuenta de lector sí (es su sesión). De lo que manda
+  // el navegador pasan solo el tipo de contenido, el origen (la API lo controla), el navegador (para
+  // descartar robots) y quién lo pidió.
   const pass = (k: string) => (typeof req.headers[k] === 'string' ? { [k]: req.headers[k] as string } : {})
-  const headers = { accept: req.headers.accept ?? '*/*', ...(post ? { ...pass('content-type'), ...pass('content-length'), ...pass('origin'), ...pass('user-agent'), 'x-forwarded-for': clientIp(req) } : {}) }
+  const headers = {
+    accept: req.headers.accept ?? '*/*',
+    ...(post || reader ? { ...pass('content-type'), ...pass('content-length'), ...pass('origin'), ...pass('user-agent'), 'x-forwarded-for': clientIp(req) } : {}),
+    ...(reader ? pass('cookie') : {}),
+    ...(webhook ? Object.assign({}, ...PAYPAL_SIGNATURE_HEADERS.map(pass)) : {}),
+  }
   const upstream = request(
     { hostname: api.hostname, port: api.port, path: req.originalUrl, method: req.method, headers },
     (r) => {

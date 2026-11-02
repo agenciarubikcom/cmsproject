@@ -1,11 +1,12 @@
 // Sitio dibujado en el servidor (ADR 0026): metadatos para buscadores y redes, direcciones, y que el
 // sitio completo (todos los stores) se dibuje en el servidor sin quedar en «Cargando…».
 import { renderToString } from 'react-dom/server'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter } from 'react-router'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { PublicSiteData } from '../../src/lib/publicSite'
 import { createDefaultSettings } from '../../src/features/general/defaults'
 import { createDemoContenidos } from '../../src/features/contenidos/mockData'
+import type { NoteContent } from '../../src/features/contenidos/paywall'
 import { createDemoTaxonomy } from '../../src/features/taxonomy/demo'
 import { validateCategory } from '../../src/features/taxonomy/model'
 import { noteMeta, pageMeta, shareImage, siteBase, sitemapXml } from '../../src/site/seo'
@@ -82,7 +83,7 @@ describe('dibujo en el servidor', () => {
     const html = renderToString(
       <MemoryRouter>
         <SiteProviders site={site}>
-          <NoteView slug={notes[0].slug} />
+          <NoteView slug={notes[0].slug} content={null} />
         </SiteProviders>
       </MemoryRouter>,
     )
@@ -112,7 +113,7 @@ describe('hidratación sin diferencias', () => {
     const tax = createDemoTaxonomy()
     const note = createDemoContenidos().notes.find((n) => n.status === 'publicada')!
     const site = { generatedAt: '', notes: [note], users: [], categories: tax.categories, tags: [], media: [], docs: {} }
-    vi.doMock('../../src/site/siteData.server', () => ({ siteData: async () => site, siteSettings: () => createDefaultSettings() }))
+    vi.doMock('../../src/site/siteData.server', () => ({ siteData: async () => site, siteSettings: () => createDefaultSettings(), fetchNoteContent: async () => null }))
     const { loader } = await import('../../src/site/routes/note')
     const section = tax.categories.find((c) => c.id === note.categoryId)!.slug
     const args = (path: string, params: Record<string, string>) => ({ request: new Request(`http://x${path}`), params, context: {} }) as never
@@ -146,7 +147,7 @@ describe('datos por página', () => {
     expect(full.notes[0].body).not.toBe(light.notes[0].body)
     // Las últimas palabras del cuerpo (las primeras suelen repetir la bajada). Sin signos: el HTML los escapa.
     const words = plainText(notes[0].body).trim().split(/\s+/).slice(-6, -1).join(' ')
-    const render = (content?: { body: (typeof notes)[0]['body'] }) =>
+    const render = (content: NoteContent | null = null) =>
       renderToString(
         <MemoryRouter>
           <SiteProviders site={light}>
@@ -155,6 +156,29 @@ describe('datos por página', () => {
         </MemoryRouter>,
       )
     expect(render()).not.toContain(words)
-    expect(render({ body: notes[0].body })).toContain(words)
+    expect(render({ slug: notes[0].slug, granted: true, reason: '', access: 'free', message: '', body: notes[0].body, embeds: [] })).toContain(words)
+  }, 30_000)
+
+  it('sin acceso: se ve la vista previa y el aviso del muro; con acceso, no hay aviso', async () => {
+    vi.resetModules()
+    const { SiteProviders } = await import('../../src/site/SiteProviders')
+    const { NoteView } = await import('../../src/site/pages')
+    const tax = createDemoTaxonomy()
+    const notes = createDemoContenidos().notes.filter((n) => n.status === 'publicada')
+    const light: PublicSiteData = { generatedAt: '', notes: notes.map((n) => ({ ...n, body: { type: 'doc', content: [] } })), users: [], categories: tax.categories, tags: tax.tags, media: [], docs: {} }
+    const render = (content: NoteContent) =>
+      renderToString(
+        <MemoryRouter>
+          <SiteProviders site={light}>
+            <NoteView slug={notes[0].slug} content={content} />
+          </SiteProviders>
+        </MemoryRouter>,
+      )
+    const preview: NoteContent = { slug: notes[0].slug, granted: false, reason: 'sesion', access: 'subscription', message: '', body: notes[0].body, embeds: [] }
+    const html = render(preview)
+    expect(html).toContain('data-testid="paywall"')
+    expect(html).toContain('data-testid="paywall-login"')
+    expect(html).toContain('data-testid="paywall-plans"')
+    expect(render({ ...preview, granted: true, reason: '', access: 'free' })).not.toContain('data-testid="paywall"')
   }, 30_000)
 })

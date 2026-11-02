@@ -16,6 +16,7 @@ import { useNow } from '../../lib/useNow'
 import { usePortada } from '../portada/portadaStoreContext'
 import { locationsByNote, type NoteLocation } from '../portada/selectors'
 import { NOTE_STATUS, NOTE_STATUS_ORDER, PAGE_SIZES } from './catalog'
+import { isRestricted, NOTE_ACCESS_LABEL, noteAccessOf } from './paywall'
 import { CategorySelect } from '../taxonomy/CategorySelect'
 import { useTaxonomy } from '../taxonomy/taxonomyStoreContext'
 import { useContenidos } from './contenidosStoreContext'
@@ -111,6 +112,22 @@ function PortadaBadge({ locations }: { locations: NoteLocation[] }) {
         <LayoutDashboard className="mr-1 size-3" aria-hidden />
         {locations.length === 1 ? locations[0].pageName : `${locations.length} bloques`}
       </Badge>
+    </span>
+  )
+}
+
+/** Contenido restringido (§8.2): una nota que exige registro o suscripción se distingue en el listado. */
+function AccessBadge({ note }: { note: Note }) {
+  if (!isRestricted(note)) return null
+  const access = noteAccessOf(note)
+  return (
+    <span
+      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-hover px-1.5 py-0.5 text-2xs font-semibold whitespace-nowrap text-ink-2"
+      title={`Acceso al contenido: ${NOTE_ACCESS_LABEL[access.type]}`}
+      data-testid={`row-access-${note.id}`}
+    >
+      <Lock className="size-3" aria-hidden />
+      {access.type === 'subscription' ? 'Suscriptores' : 'Registrados'}
     </span>
   )
 }
@@ -351,7 +368,7 @@ export function ContenidosListPage() {
                       <td className="min-w-60 py-2.5 pr-3 pl-4">
                         <div className="flex gap-3">
                           {note.image ? (
-                            <MediaImg src={note.image} alt="" className="mt-0.5 h-10 w-16 shrink-0 rounded object-cover" />
+                            <MediaImg src={note.image} alt="" sizes="64px" className="mt-0.5 h-10 w-16 shrink-0 rounded object-cover" />
                           ) : (
                             <span className="mt-0.5 flex h-10 w-16 shrink-0 items-center justify-center rounded bg-hover text-ink-muted" aria-hidden>
                               <FileText className="size-4" />
@@ -359,9 +376,12 @@ export function ContenidosListPage() {
                           )}
                           <div className="min-w-0">
                             {note.volanta && <p className="text-xs font-semibold text-primary">{note.volanta}</p>}
-                            <Link to={`/contenidos/${note.id}`} state={{ from: search }} className="line-clamp-2 font-semibold text-ink hover:text-primary hover:underline">
-                              {note.title || 'Sin título'}
-                            </Link>
+                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                              <Link to={`/contenidos/${note.id}`} state={{ from: search }} className="line-clamp-2 font-semibold text-ink hover:text-primary hover:underline">
+                                {note.title || 'Sin título'}
+                              </Link>
+                              <AccessBadge note={note} />
+                            </div>
                             <p className="line-clamp-1 text-xs break-all text-ink-secondary">
                               /{note.slug}
                               {views && (views[note.id] ?? 0) > 0 && <span className="whitespace-nowrap" data-testid="row-views">{` · ${views[note.id].toLocaleString('es')} ${views[note.id] === 1 ? 'vista' : 'vistas'} en 30 días`}</span>}

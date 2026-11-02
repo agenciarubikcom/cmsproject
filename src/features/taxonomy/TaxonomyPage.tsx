@@ -1,7 +1,7 @@
 // /categorias y /tags (ADR 0012): listado con búsqueda, filtros, orden y cantidad real de notas;
 // crear, editar, activar o desactivar, ordenar (categorías), eliminar resolviendo relaciones y
 // revisar posibles duplicados.
-import { ArrowDown, ArrowUp, Eye, Merge, Pencil, Plus, Power, Search, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Eye, Merge, Pencil, Plus, Power, Search, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { resolveSectionTemplate } from '../notetemplates/model'
 import { useNoteTemplates } from '../notetemplates/noteTemplatesStoreContext'
@@ -13,6 +13,8 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { StatusLabel } from '../../components/ui/StatusLabel'
 import { useToast } from '../../components/ui/toastContext'
 import { uid } from '../../lib/ids'
+import { pageNumbers } from '../../lib/pagination'
+import { PAGE_SIZES } from '../contenidos/catalog'
 import { useContenidos } from '../contenidos/contenidosStoreContext'
 import { categoryPath, categoryTree, childrenOf, emptyCategory, emptyTag } from './model'
 import { DeleteTaxonomyDialog, MergeTaxonomyDialog } from './TaxonomyDialogs'
@@ -48,6 +50,8 @@ function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
   const [sort, setSort] = useState<Sort>(isCat ? 'orden' : 'nombre')
   const [dialog, setDialog] = useState<Dialog>(null)
   const [mergeIds, setMergeIds] = useState<string[]>([])
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[0])
   const counts = useMemo(() => noteCounts(notes, kind), [notes, kind])
 
   const rows: Row[] = useMemo(() => {
@@ -66,6 +70,11 @@ function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
       : [...shown].sort((a, b) =>
           sort === 'nombre' ? a.name.localeCompare(b.name, 'es') : sort === 'notas' ? (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || a.name.localeCompare(b.name, 'es') : Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
         )
+  const pages = Math.max(1, Math.ceil(sorted.length / pageSize))
+  const current = Math.min(page, pages)
+  const visible = sorted.slice((current - 1) * pageSize, current * pageSize)
+  const first = sorted.length === 0 ? 0 : (current - 1) * pageSize + 1
+  const last = Math.min(current * pageSize, sorted.length)
   const pending = review.filter((r) => r.kind === kind)
   const label = isCat ? { one: 'categoría', many: 'categorías', title: 'Categorías', newLabel: 'Nueva categoría' } : { one: 'tag', many: 'tags', title: 'Tags', newLabel: 'Nuevo tag' }
 
@@ -137,7 +146,10 @@ function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" aria-hidden />
               <input
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value)
+                  setPage(1)
+                }}
                 placeholder="Nombre o dirección"
                 aria-label={`Buscar ${label.many}`}
                 data-testid="tx-search"
@@ -147,7 +159,7 @@ function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
           </label>
           <label className="min-w-36 flex-1">
             <span className="mb-1.5 block text-xs font-semibold text-ink-2">Estado</span>
-            <Select value={state} onChange={(e) => setState(e.target.value as typeof state)} data-testid="tx-filter-state">
+            <Select value={state} onChange={(e) => { setState(e.target.value as typeof state); setPage(1) }} data-testid="tx-filter-state">
               <option value="todas">Todos</option>
               <option value="activas">Activos</option>
               <option value="inactivas">Inactivos</option>
@@ -155,7 +167,7 @@ function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
           </label>
           <label className="min-w-36 flex-1">
             <span className="mb-1.5 block text-xs font-semibold text-ink-2">Uso</span>
-            <Select value={use} onChange={(e) => setUse(e.target.value as typeof use)} data-testid="tx-filter-use">
+            <Select value={use} onChange={(e) => { setUse(e.target.value as typeof use); setPage(1) }} data-testid="tx-filter-use">
               <option value="todas">Todos</option>
               <option value="con">Con notas</option>
               <option value="sin">Sin notas</option>
@@ -163,7 +175,7 @@ function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
           </label>
           <label className="min-w-40 flex-1">
             <span className="mb-1.5 block text-xs font-semibold text-ink-2">Orden</span>
-            <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)} data-testid="tx-sort">
+            <Select value={sort} onChange={(e) => { setSort(e.target.value as Sort); setPage(1) }} data-testid="tx-sort">
               {isCat && <option value="orden">Orden editorial (árbol)</option>}
               <option value="nombre">Nombre</option>
               <option value="notas">Más notas</option>
@@ -197,7 +209,7 @@ function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
                 </tr>
               </thead>
               <tbody>
-                {sorted.map((r) => {
+                {visible.map((r) => {
                   const n = counts.get(r.id) ?? 0
                   const siblings = isCat ? childrenOf(categories, (r.entity as Category).parentId) : []
                   const pos = siblings.findIndex((s) => s.id === r.id)
@@ -216,7 +228,7 @@ function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
                       <td className="px-3 py-2">
                         <div className="flex items-center gap-2.5" style={sort === 'orden' ? { paddingLeft: r.depth * 20 } : undefined}>
                           {r.image ? (
-                            <MediaImg src={r.image} alt={r.imageAlt} className="size-9 shrink-0 rounded object-cover ring-1 ring-line-soft" data-testid={`tx-thumb-${r.id}`} />
+                            <MediaImg src={r.image} alt={r.imageAlt} sizes="36px" className="size-9 shrink-0 rounded object-cover ring-1 ring-line-soft" data-testid={`tx-thumb-${r.id}`} />
                           ) : (
                             <span className="size-9 shrink-0 rounded bg-hover" aria-hidden />
                           )}
@@ -282,6 +294,57 @@ function TaxonomyPage({ kind }: { kind: TaxonomyKind }) {
                 })}
               </tbody>
             </table>
+          )}
+          {sorted.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-4 py-2.5 text-xs text-ink-secondary">
+              <p role="status" data-testid="tx-range">
+                Mostrando {first}–{last} de {sorted.length}
+              </p>
+              <div className="flex items-center gap-3">
+                <label className="flex items-center gap-2">
+                  Filas por página
+                  <select
+                    value={pageSize}
+                    onChange={(e) => {
+                      setPageSize(Number(e.target.value))
+                      setPage(1)
+                    }}
+                    data-testid="tx-page-size"
+                    className="h-8 rounded-md border-0 bg-surface pr-8 pl-2.5 text-xs text-ink ring-1 ring-line ring-inset focus:ring-2 focus:ring-primary focus:outline-none"
+                  >
+                    {PAGE_SIZES.map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </label>
+                <nav aria-label="Paginación" className="flex items-center gap-1">
+                  <IconButton label="Página anterior" disabled={current <= 1} onClick={() => setPage(current - 1)}>
+                    <ChevronLeft className="size-4" />
+                  </IconButton>
+                  {pageNumbers(current, pages).map((n, i) =>
+                    n === '…' ? (
+                      <span key={`gap-${i}`} className="px-1" aria-hidden>
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-current={n === current ? 'page' : undefined}
+                        aria-label={`Página ${n}`}
+                        onClick={() => setPage(n)}
+                        className={`size-8 rounded-md text-xs font-semibold ${n === current ? 'bg-primary text-white' : 'text-ink-2 hover:bg-hover'}`}
+                      >
+                        {n}
+                      </button>
+                    ),
+                  )}
+                  <IconButton label="Página siguiente" disabled={current >= pages} onClick={() => setPage(current + 1)}>
+                    <ChevronRight className="size-4" />
+                  </IconButton>
+                </nav>
+              </div>
+            </div>
           )}
         </div>
         <p className="text-xs text-ink-secondary" data-testid="tx-summary">

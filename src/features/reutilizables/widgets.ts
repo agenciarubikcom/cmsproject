@@ -147,7 +147,7 @@ function widgetToModule(doc: Doc, w: LegacyPage, takenNames: Set<string>, now: s
       presentation: 'grid',
       capabilities: ['noticias'],
       news: { selection: { ...sel, limit: grid?.slots.length ?? 1 }, pinned: [] },
-      display: { title: '', showTitle: true, showImage: true, showCopete: true, showAuthor: false, showDate: false },
+      display: { title: '', showTitle: false, showImage: true, showCopete: true, showAuthor: false, showDate: false },
       style: { columns: 3, imageRatio: '16/9', framed: false },
       grid,
       reuse: 'shared',

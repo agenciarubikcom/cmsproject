@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { PendingDot } from '../../components/ui/PendingDot'
 import { useConfirm } from '../../components/ui/confirmContext'
-import { Field, Select, TextInput } from '../../components/ui/Field'
+import { Field, Select, TextInput, Checkbox } from '../../components/ui/Field'
 import { useToast } from '../../components/ui/toastContext'
 import { uid } from '../../lib/ids'
 import { PLANTILLAS, TEMPLATE_PAGE_TYPES } from './catalog'
@@ -258,6 +258,21 @@ export function TemplateMode() {
                   ))}
                 </Select>
               </Field>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-line-soft pt-2">
+              <p className="text-xs text-ink-secondary">La cabecera y el pie del sitio (General) se ven siempre, salvo que los deshabilites acá.</p>
+              <Checkbox
+                label="Mostrar cabecera del sitio"
+                checked={template.showHeader !== false}
+                onChange={(e) => dispatch({ type: 'updateTemplate', templateId: template.id, showHeader: e.target.checked })}
+                data-testid="tpl-show-header"
+              />
+              <Checkbox
+                label="Mostrar pie del sitio"
+                checked={template.showFooter !== false}
+                onChange={(e) => dispatch({ type: 'updateTemplate', templateId: template.id, showFooter: e.target.checked })}
+                data-testid="tpl-show-footer"
+              />
             </div>
             <p className="mt-2 text-xs text-ink-secondary">{usedBy.length > 0 ? `Usado por: ${usedBy.map(containerName).join(', ')}.` : 'Ninguna página usa este template.'}</p>
           </div>
