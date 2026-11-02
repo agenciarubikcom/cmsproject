@@ -3,6 +3,7 @@ import { IconButton } from '../../components/ui/Button'
 import { Field, TextArea, TextInput } from '../../components/ui/Field'
 import { useSettings } from '../general/settingsStoreContext'
 import { applyTitleTemplate } from '../general/theme'
+import { siteBase } from '../../site/seo'
 import { CharCounter } from './CharCounter'
 import { LIMITS } from './catalog'
 import { noteSlug, seoChecks, seoDescriptionOf, seoScore, seoTitleOf, type NoteErrors, type NoteField, type SeoLevel } from './selectors'
@@ -38,11 +39,12 @@ export function SeoPanel({ note, errors, onSlugChange, onRegenerateSlug, onSeoCh
   const suggested = noteSlug(note.title)
   // Valores globales de General (SEO y compartición): la nota los reemplaza con sus propios metadatos.
   const { saved: settings } = useSettings()
+  const base = siteBase(settings)
   const host = (() => {
     try {
-      return new URL(settings.seo.canonicalBase).host
+      return new URL(base).host
     } catch {
-      return settings.seo.canonicalBase
+      return base
     }
   })()
   const fullTitle = applyTitleTemplate(settings, title)

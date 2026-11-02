@@ -43,7 +43,9 @@ export function baseStyles(settings: SiteSettings): ResolvedPage {
     bodyLineHeight: g(t.lineHeight),
     metaSize: sys(12),
     readingWidth: g(l.articleMax),
-    contentMaxWidth: g(l.articleMax + 2 * l.sideMargin + 64),
+    // Por defecto, las notas y las secciones miden lo mismo que el contenedor del sitio (el resto de las
+    // páginas): así todas las páginas quedan alineadas salvo que una plantilla elija otro ancho (ADR 0034).
+    contentMaxWidth: g(l.containerMax),
     columnGap: g(l.columnGap),
     outerMargin: g(l.sideMargin),
     regionGap: sys(24),

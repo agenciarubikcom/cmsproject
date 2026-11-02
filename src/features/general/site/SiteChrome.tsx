@@ -7,7 +7,9 @@ import type { SiteSettings } from '../types'
 import { MediaImg } from '../../../components/ui/MediaImg'
 import type { MenuLinkView } from '../../menus/types'
 import type { CSSProperties, ReactNode } from 'react'
-import { Search } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ChevronDown, ChevronRight, Menu, Search, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { safeSiteHref, useSiteSurface } from './surface'
 
@@ -30,12 +32,12 @@ function SiteAnchor({ href, external, newTab = false, title, className = '', chi
  * Buscador del menú (ADR 0032): una lupa que lleva a `/buscar` o una caja para escribir, que busca al
  * apretar Enter. `item.label` es su nombre accesible. En el panel (vistas previas) se ve igual, sin buscar.
  */
-function MenuSearch({ item }: { item: MenuLinkView }) {
+function MenuSearch({ item, variant = 'default' }: { item: MenuLinkView; variant?: 'default' | 'sidebar' }) {
   const { isPublic } = useSiteSurface()
   const navigate = useNavigate()
   const display = item.search?.display ?? 'icono'
   if (display === 'icono') {
-    const className = 'inline-flex size-8 items-center justify-center rounded-full hover:bg-site-bg/15'
+    const className = variant === 'sidebar' ? 'inline-flex size-10 items-center justify-center rounded border border-site-border hover:bg-black/5' : 'inline-flex size-8 items-center justify-center rounded-full hover:bg-site-bg/15'
     const icon = <Search className="size-4" aria-hidden />
     return isPublic ? (
       <Link to="/buscar" aria-label={item.label} title={item.label} className={className} data-testid="site-search-link">
@@ -61,7 +63,7 @@ function MenuSearch({ item }: { item: MenuLinkView }) {
       }}
       data-testid="site-search-box"
     >
-      <Search className="pointer-events-none absolute left-2.5 size-3.5 text-site-text-secondary" aria-hidden />
+      {variant === 'default' && <Search className="pointer-events-none absolute left-2.5 size-3.5 text-site-text-secondary" aria-hidden />}
       <input
         type="search"
         name="q"
@@ -69,8 +71,13 @@ function MenuSearch({ item }: { item: MenuLinkView }) {
         placeholder={item.search?.placeholder || item.label}
         maxLength={100}
         readOnly={!isPublic}
-        className="h-8 w-40 rounded-full bg-site-bg py-1 pr-3 pl-8 font-site-body text-sm font-normal text-site-text placeholder:text-site-text-secondary"
+        className={
+          variant === 'sidebar'
+            ? 'h-11 w-full rounded border border-site-border bg-site-bg py-2 pr-11 pl-4 font-site-body text-sm font-normal text-site-text placeholder:text-site-text-secondary'
+            : 'h-8 w-40 rounded-full bg-site-bg py-1 pr-3 pl-8 font-site-body text-sm font-normal text-site-text placeholder:text-site-text-secondary'
+        }
       />
+      {variant === 'sidebar' && <Search className="pointer-events-none absolute right-3 size-4 text-site-text-secondary" aria-hidden />}
     </form>
   )
 }
@@ -143,20 +150,127 @@ function NavLabel({ item }: { item: MenuLinkView }) {
  */
 export function SiteHeader({ settings, dark = false, subtitle, menu = [] }: { settings: SiteSettings; dark?: boolean; subtitle?: string; menu?: MenuLinkView[] }) {
   const h = settings.header
-  return (
-    // Fondo a todo el ancho (ADR 0034); el contenido, en el contenedor.
-    <header className={`site-bleed bg-site-header ${h.sticky ? 'sticky top-0 z-10' : ''}`} style={{ '--bleed': 'var(--site-header-bg)' } as CSSProperties} data-testid="site-header">
-      <div className={`flex flex-col justify-center gap-1 px-[var(--site-margin)] ${h.logoAlign === 'izquierda' ? 'items-start text-left' : 'items-center text-center'}`} style={{ minHeight: 'var(--site-header-height)' }} data-logo-align={h.logoAlign}>
-        {h.showLogo && (
-          <SiteAnchor href="/" external={false} title="Inicio">
-            <SiteLogo settings={settings} dark={dark} />
+  // El menú de hamburguesa es independiente de la navegación horizontal: sirve aunque `showNav` esté apagado.
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({})
+  const showMenuButton = h.showMenuButton && menu.length > 0
+  const sidebarSearch = useMemo<MenuLinkView>(
+    () =>
+      (() => {
+        const search = menu.find((item) => item.search)
+        if (search) return { ...search, search: { display: 'caja', placeholder: search.search?.placeholder || 'Buscar' } }
+        return { id: 'site-sidebar-search', label: 'Buscar', href: '/buscar', external: false, newTab: false, children: [], search: { display: 'caja', placeholder: 'Buscar' } }
+      })(),
+    [menu],
+  )
+  const sidebarItems = useMemo(() => menu.filter((item) => !item.search), [menu])
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [menuOpen])
+  useEffect(() => {
+    if (!menuOpen) setExpandedGroups({})
+  }, [menuOpen])
+  const toggleGroup = (id: string) => setExpandedGroups((current) => ({ ...current, [id]: !current[id] }))
+  const sidebarPanel =
+    showMenuButton && menuOpen ? (
+      <nav id="site-nav-panel" aria-label="Navegación del sitio" className="fixed inset-y-0 left-0 z-[9999] flex w-[19rem] max-w-[92vw] flex-col overflow-y-auto border-r border-site-border bg-site-bg font-site-nav text-site-text shadow-2xl" data-testid="site-nav-panel">
+        <div className="flex items-center justify-between gap-3 border-b border-site-border px-4 py-4">
+          <SiteAnchor href="/" external={false} title="Inicio" className="min-w-0">
+            {settings.identity.logo ? (
+              <MediaImg
+                src={settings.identity.logo}
+                alt={settings.identity.name}
+                className="h-8 w-auto max-w-[12rem] object-contain"
+                data-testid="site-panel-logo"
+              />
+            ) : (
+              <span className="font-site-heading text-xl font-black tracking-tight text-site-text" data-testid="site-panel-wordmark">
+                {settings.info.publicName || settings.identity.name}
+              </span>
+            )}
           </SiteAnchor>
+          <button type="button" onClick={() => setMenuOpen(false)} aria-label="Cerrar menú" className="inline-flex size-8 shrink-0 items-center justify-center text-site-text hover:text-site-text-secondary" data-testid="site-menu-close">
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+        <div className="border-b border-site-border px-4 py-4">
+          <MenuSearch item={sidebarSearch} variant="sidebar" />
+        </div>
+        {/* Al tocar un enlace se cierra el menú; los grupos se despliegan aparte desde su flecha. */}
+        <ul className="flex flex-col" onClick={() => setMenuOpen(false)}>
+          {sidebarItems.map((m) => (
+            <li key={m.id} className="border-b border-site-border last:border-b-0">
+              <div className="flex items-center gap-3 px-4 py-3.5">
+                <div className="min-w-0 flex-1 font-site-heading text-[1.12rem] font-bold leading-6">
+                  <NavLabel item={m} />
+                </div>
+                {m.children.length > 0 && (
+                  <button
+                    type="button"
+                    aria-label={expandedGroups[m.id] ? `Ocultar submenú de ${m.label}` : `Mostrar submenú de ${m.label}`}
+                    aria-expanded={expandedGroups[m.id] ? 'true' : 'false'}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      toggleGroup(m.id)
+                    }}
+                    className="inline-flex size-7 shrink-0 items-center justify-center text-site-text-secondary transition-colors hover:text-site-text"
+                    data-testid={`site-nav-toggle-${m.id}`}
+                  >
+                    {expandedGroups[m.id] ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}
+                  </button>
+                )}
+              </div>
+              {m.children.length > 0 && expandedGroups[m.id] && (
+                <ul className="border-t border-site-border bg-black/[0.02] px-4 py-2 text-sm font-medium text-site-text-secondary">
+                  {m.children.map((c) => (
+                    <li key={c.id} className="py-2">
+                      <NavLabel item={c} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      </nav>
+    ) : null
+  return (
+    // El color va de lado a lado (ADR 0034); el contenido sigue el ancho del contenedor del sitio.
+    <header className={`site-bleed relative bg-site-header ${h.sticky ? 'sticky top-0 z-10' : ''}`} style={{ '--bleed': 'var(--site-header-bg)' } as CSSProperties} data-testid="site-header">
+      <div className="mx-auto flex items-center gap-3" style={{ maxWidth: 'var(--site-container)', paddingInline: 'var(--site-margin)', minHeight: 'var(--site-header-height)' }} data-logo-align={h.logoAlign}>
+        {showMenuButton && (
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={menuOpen}
+            aria-controls="site-nav-panel"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-site-text hover:bg-site-bg/15"
+            data-testid="site-menu-button"
+          >
+            {menuOpen ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
+          </button>
         )}
-        {subtitle && <p className="font-site-meta text-[11px] tracking-widest text-site-text-secondary uppercase">{subtitle}</p>}
+        <div className={`flex min-w-0 flex-1 flex-col justify-center gap-1 ${h.logoAlign === 'izquierda' ? 'items-start text-left' : 'items-center text-center'}`}>
+          {h.showLogo && (
+            <SiteAnchor href="/" external={false} title="Inicio">
+              <SiteLogo settings={settings} dark={dark} />
+            </SiteAnchor>
+          )}
+          {subtitle && <p className="font-site-meta text-[11px] tracking-widest text-site-text-secondary uppercase">{subtitle}</p>}
+        </div>
+        {/* Espacio simétrico al botón: el logotipo queda centrado cuando va al centro. */}
+        {showMenuButton && <span className="size-9 shrink-0" aria-hidden />}
       </div>
       {h.showNav && menu.length > 0 && (
         <nav aria-label="Navegación del sitio" className="site-bleed bg-site-nav font-site-nav" style={{ '--bleed': 'var(--site-nav-bg)' } as CSSProperties} data-testid="site-nav">
-          <ul className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 px-[var(--site-margin)] py-2 text-sm font-semibold text-site-nav-text">
+          <ul className="mx-auto flex flex-wrap items-center justify-center gap-x-5 gap-y-1 py-2 text-sm font-semibold text-site-nav-text" style={{ maxWidth: 'var(--site-container)', paddingInline: 'var(--site-margin)' }}>
             {menu.map((m) =>
               m.search ? (
                 <li key={m.id} className="flex items-center">
@@ -185,6 +299,7 @@ export function SiteHeader({ settings, dark = false, subtitle, menu = [] }: { se
           </ul>
         </nav>
       )}
+      {sidebarPanel && typeof document !== 'undefined' ? createPortal(sidebarPanel, document.body) : null}
     </header>
   )
 }
@@ -207,29 +322,33 @@ export function SiteFooter({ settings }: { settings: SiteSettings }) {
       )
     })
   return (
-    <footer className="site-bleed bg-site-secondary px-[var(--site-margin)] py-6 font-site-meta text-sm text-site-bg" style={{ '--bleed': 'var(--site-secondary)' } as CSSProperties} data-testid="site-footer">
-      <div className="grid gap-6" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(10rem, 1fr))` }}>
-        <div className="space-y-2">
-          <p className="font-site-heading text-lg font-bold">{settings.info.publicName || settings.identity.name}</p>
-          {f.institutional && <p className="text-xs leading-relaxed opacity-90">{f.institutional}</p>}
-          {f.showSocial && <SocialBadges settings={settings} onDark />}
+    // El color va de lado a lado (ADR 0034); el contenido sigue el ancho del contenedor del sitio, como
+    // el resto de las páginas.
+    <footer className="site-bleed bg-site-secondary font-site-meta text-sm text-site-bg" style={{ '--bleed': 'var(--site-secondary)' } as CSSProperties} data-testid="site-footer">
+      <div className="mx-auto py-6" style={{ maxWidth: 'var(--site-container)', paddingInline: 'var(--site-margin)' }}>
+        <div className="grid gap-6" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(10rem, 1fr))` }}>
+          <div className="space-y-2">
+            <p className="font-site-heading text-lg font-bold">{settings.info.publicName || settings.identity.name}</p>
+            {f.institutional && <p className="text-xs leading-relaxed opacity-90">{f.institutional}</p>}
+            {f.showSocial && <SocialBadges settings={settings} onDark />}
+          </div>
+          {f.groups.map((g) => (
+            <div key={g.id}>
+              <p className="mb-1.5 font-semibold">{g.title}</p>
+              <ul className="space-y-1 text-xs opacity-90">{textLinks(g.links)}</ul>
+            </div>
+          ))}
+          {f.contactLinks.length > 0 && (
+            <div>
+              <p className="mb-1.5 font-semibold">Contacto</p>
+              <ul className="space-y-1 text-xs opacity-90">{textLinks(f.contactLinks)}</ul>
+            </div>
+          )}
         </div>
-        {f.groups.map((g) => (
-          <div key={g.id}>
-            <p className="mb-1.5 font-semibold">{g.title}</p>
-            <ul className="space-y-1 text-xs opacity-90">{textLinks(g.links)}</ul>
-          </div>
-        ))}
-        {f.contactLinks.length > 0 && (
-          <div>
-            <p className="mb-1.5 font-semibold">Contacto</p>
-            <ul className="space-y-1 text-xs opacity-90">{textLinks(f.contactLinks)}</ul>
-          </div>
-        )}
-      </div>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-site-bg/25 pt-3 text-xs opacity-90">
-        <p data-testid="site-copyright">{copyrightText(settings)}</p>
-        <ul className="flex flex-wrap gap-4">{textLinks(f.legalLinks)}</ul>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-site-bg/25 pt-3 text-xs opacity-90">
+          <p data-testid="site-copyright">{copyrightText(settings)}</p>
+          <ul className="flex flex-wrap gap-4">{textLinks(f.legalLinks)}</ul>
+        </div>
       </div>
     </footer>
   )

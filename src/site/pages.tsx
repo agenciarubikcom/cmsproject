@@ -9,6 +9,7 @@ import { useContenidos } from '../features/contenidos/contenidosStoreContext'
 import type { NoteContent, PaywallReason } from '../features/contenidos/paywall'
 import type { NoteAccessType } from '../features/contenidos/types'
 import { hiddenTemplateElements } from '../features/contenidos/selectors'
+import { CustomCode } from '../features/general/CustomCode'
 import { useSettings } from '../features/general/settingsStoreContext'
 import { SiteFooter } from '../features/general/site/SiteChrome'
 import { pageTypeOf } from '../features/menus/model'
@@ -55,6 +56,7 @@ export function PortadaView({ slug }: { slug: string }) {
   const template = getTemplate(data, page.templateId)
   return (
     <SiteFrame constrained={false}>
+      <CustomCode settings={settings} scope="portadas" />
       {template?.showHeader !== false && <SiteMenuHeader pageType={pageTypeOf(page)} page={page} settings={settings} />}
       <main className="mx-auto py-6" style={{ maxWidth: 'var(--site-container)', paddingInline: 'var(--site-margin)' }} data-testid="site-page" data-page={page.slug}>
         <SiteLayout container={page} bp="auto" siteBackground={settings.theme.light.background} />
@@ -76,6 +78,7 @@ export function SectionView({ slug }: { slug: string }) {
   if (!subject || !choice) return <NotFoundView />
   return (
     <SiteFrame background={resolvePage(choice.template.styles, settings).pageBg.value} constrained={false}>
+      <CustomCode settings={settings} scope="secciones" />
       <NoteTemplateView key={subject.category.id} template={choice.template} section={subject} notes={notes} settings={settings} breakpoint="auto" testId="site-section" />
     </SiteFrame>
   )
@@ -98,6 +101,7 @@ export function NoteView({ slug, content }: { slug: string; content: NoteContent
   const template = templateFor(note.templateId)
   return (
     <SiteFrame background={resolvePage(template.styles, settings).pageBg.value} constrained={false}>
+      <CustomCode settings={settings} scope="notas" />
       <article data-testid="site-note" data-note={note.id}>
         <NoteTemplateView key={note.id} template={template} note={note} notes={notes} settings={settings} breakpoint="auto" hiddenElements={new Set(hiddenTemplateElements(note))} />
       </article>
@@ -148,9 +152,9 @@ function PaywallNotice({ access, reason, message }: { access: NoteAccessType; re
 export function NotFoundView({ unavailable = false }: { unavailable?: boolean }) {
   const { saved: settings } = useSettings()
   return (
-    <SiteFrame>
+    <SiteFrame constrained={false}>
       <SiteMenuHeader pageType="pagina" settings={settings} />
-      <main className="py-16 text-center" style={{ paddingInline: 'var(--site-margin)' }} data-testid="site-not-found">
+      <main className="mx-auto py-16 text-center" style={{ maxWidth: 'var(--site-container)', paddingInline: 'var(--site-margin)' }} data-testid="site-not-found">
         <h1 className="font-site-heading text-3xl font-bold">{unavailable ? 'El sitio no está disponible en este momento' : 'No encontramos esta página'}</h1>
         <p className="mt-2 text-site-text-secondary">{unavailable ? 'Probá de nuevo en unos minutos.' : 'Puede que la dirección esté mal escrita o que el contenido ya no esté publicado.'}</p>
         <Link to="/" className="mt-6 inline-block font-semibold text-site-link hover:underline">

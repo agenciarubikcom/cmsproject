@@ -1,12 +1,12 @@
 // Secciones de General: cabecera, pie, información, redes, SEO e integraciones.
 import { ArrowDown, ArrowUp, LockKeyhole, Plus, Trash2 } from 'lucide-react'
 import { Button, IconButton } from '../../components/ui/Button'
-import { Checkbox, Field, TextInput } from '../../components/ui/Field'
+import { Checkbox, Field, Select, TextArea, TextInput } from '../../components/ui/Field'
 import { Notice } from '../../components/ui/Notice'
 import { uid } from '../../lib/ids'
 import { useContenidos } from '../contenidos/contenidosStoreContext'
 import { isLive } from '../contenidos/selectors'
-import { LANGUAGES, SOCIAL_NETWORKS } from './defaults'
+import { CUSTOM_CODE_SCOPES, LANGUAGES, SOCIAL_NETWORKS } from './defaults'
 import { ColorField, FormCard, ImageSourceField, LinkListEditor, NumberField, SelectField, TextAreaField, TextField, ToggleField } from './fields'
 import { PreviewFrame } from './PreviewFrame'
 import { SectionLayout } from './SectionsSite'
@@ -16,8 +16,10 @@ import { Link } from 'react-router-dom'
 import { buttonClass } from '../../components/ui/uiStyles'
 import { SiteMenuHeader } from '../menus/SiteMenuHeader'
 import { applyTitleTemplate, visibleSocial } from './theme'
-import type { IntegrationId, LinkGroup, SocialLink } from './types'
+import type { CustomCodeKind, CustomCodeSnippet, IntegrationId, LinkGroup, SocialLink } from './types'
 import { MediaImg } from '../../components/ui/MediaImg'
+import { normalizeDomainHost } from './antiBlock'
+import { siteBase } from '../../site/seo'
 
 // ---------------------------------------------------------------------------
 // Cabecera y navegación
@@ -35,6 +37,8 @@ export function HeaderSection() {
               <ToggleField path="header.showNav" label="Mostrar la navegación" />
               <ToggleField path="header.sticky" label="Cabecera fija al desplazar" />
             </div>
+            <ToggleField path="header.showMenuButton" label="Mostrar el botón de menú (hamburguesa)" />
+            <p className="text-label text-ink-secondary">Da acceso al menú desde la cabecera aunque la navegación no se vea. Necesita que el menú tenga enlaces.</p>
             <div className="grid gap-4 sm:grid-cols-3">
               <NumberField path="header.height" label="Altura de la cabecera" min={40} max={160} unit="px" />
               <NumberField path="header.logoHeight" label="Alto del logotipo" min={16} max={160} unit="px" />
@@ -134,15 +138,70 @@ export function FooterSection() {
 // Información general
 // ---------------------------------------------------------------------------
 
+function AdditionalDomainsEditor() {
+  const { draft, update, errors } = useSettings()
+  const list = draft.info.additionalDomains
+  const set = (next: string[]) => update((d) => ({ ...d, info: { ...d.info, additionalDomains: next } }))
+  const move = (i: number, delta: -1 | 1) => {
+    const next = [...list]
+    const [it] = next.splice(i, 1)
+    next.splice(i + delta, 0, it)
+    set(next)
+  }
+  return (
+    <fieldset className="space-y-2" data-testid="additional-domains">
+      <legend className="mb-1 text-label font-semibold text-ink">Dominios adicionales</legend>
+      <p className="text-xs text-ink-secondary">Uno por línea. Acepta que pegues `https://dominio.com`; se guarda solo el host.</p>
+      {list.length === 0 && <p className="text-xs text-ink-secondary">Sin dominios alternativos.</p>}
+      {list.map((host, i) => (
+        <div key={`${host}-${i}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+          <div>
+            <TextInput
+              value={host}
+              placeholder="alias.midominio.com"
+              spellCheck={false}
+              aria-label={`Dominio adicional ${i + 1}`}
+              onBlur={(e) => {
+                const normalized = normalizeDomainHost(e.target.value) || e.target.value.trim().toLowerCase()
+                set(list.map((item, idx) => (idx === i ? normalized : item)))
+              }}
+              onChange={(e) => set(list.map((item, idx) => (idx === i ? e.target.value : item)))}
+              aria-invalid={Boolean(errors[`info.additionalDomains.${i}`])}
+              className="h-9"
+            />
+            {errors[`info.additionalDomains.${i}`] && <p className="mt-0.5 text-xs text-danger-ink">{errors[`info.additionalDomains.${i}`]}</p>}
+          </div>
+          <div className="flex">
+            <IconButton label={`Subir dominio ${i + 1}`} disabled={i === 0} onClick={() => move(i, -1)}>
+              <ArrowUp className="size-4" />
+            </IconButton>
+            <IconButton label={`Bajar dominio ${i + 1}`} disabled={i === list.length - 1} onClick={() => move(i, 1)}>
+              <ArrowDown className="size-4" />
+            </IconButton>
+            <IconButton label={`Quitar dominio ${i + 1}`} onClick={() => set(list.filter((_, idx) => idx !== i))}>
+              <Trash2 className="size-4" />
+            </IconButton>
+          </div>
+        </div>
+      ))}
+      {errors['info.additionalDomains'] && <p className="text-xs text-danger-ink">{errors['info.additionalDomains']}</p>}
+      <Button size="sm" variant="ghost" onClick={() => set([...list, ''])}>
+        <Plus className="size-3.5" aria-hidden /> Agregar dominio
+      </Button>
+    </fieldset>
+  )
+}
+
 export function InfoSection() {
-  const { draft } = useSettings()
+  const { draft, errors } = useSettings()
   const i = draft.info
   const rows: Array<[string, string]> = [
     ['Razón social', i.legalName],
     ['Dirección', i.address],
     ['Correo', i.email],
     ['Teléfono', i.phone],
-    ['Sitio', i.siteUrl],
+    ['Dominio', i.siteUrl],
+    ['Dominios alternativos', i.additionalDomains.join(', ')],
     ['Privacidad', i.privacyUrl],
     ['Términos', i.termsUrl],
   ]
@@ -156,12 +215,22 @@ export function InfoSection() {
             <TextAreaField path="info.description" label="Descripción institucional (opcional)" maxLength={500} />
             <TextField path="info.address" label="Dirección (opcional)" />
           </FormCard>
+          <FormCard title="Dominio y marca blanca" description="Dominio principal del sitio. Se usa como base pública por defecto para enlaces absolutos, RSS, sitemap y compartición si en SEO no definís otra URL canónica.">
+            <TextField path="info.siteUrl" label="Dominio principal" placeholder="https://midominio.com" spellCheck={false} />
+          </FormCard>
+          <FormCard title="Antibloqueo por dominios alternativos" description="Si un lector entra por un dominio alternativo y el dominio principal vuelve a responder, el sitio lo redirige automáticamente al principal conservando la URL.">
+            <ToggleField path="info.antiBlockEnabled" label="Activar antibloqueo" />
+            {errors['info.antiBlockEnabled'] && <p className="text-xs text-danger-ink">{errors['info.antiBlockEnabled']}</p>}
+            <AdditionalDomainsEditor />
+            <Notice tone="info">
+              Cargá acá los aliases o dominios espejo que apunten al mismo sitio. El dominio principal sigue siendo el canónico para SEO; estos dominios se usan como respaldo cuando el principal está bloqueado.
+            </Notice>
+          </FormCard>
           <FormCard title="Contacto y enlaces (opcionales)">
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField path="info.email" label="Correo de contacto" type="email" placeholder="redaccion@medio.example" />
               <TextField path="info.phone" label="Teléfono" type="tel" placeholder="+598 2000 0000" />
             </div>
-            <TextField path="info.siteUrl" label="URL principal del sitio" placeholder="https://…" spellCheck={false} />
             <TextField path="info.privacyUrl" label="URL de la política de privacidad" placeholder="https://…" spellCheck={false} />
             <TextField path="info.termsUrl" label="URL de los términos de uso" placeholder="https://…" spellCheck={false} />
           </FormCard>
@@ -172,6 +241,7 @@ export function InfoSection() {
           <div className="space-y-3 p-5">
             <h3 className="font-site-heading text-2xl font-bold">{i.publicName || 'Sin nombre público'}</h3>
             {i.description && <p className="font-site-summary text-sm text-site-text-secondary">{i.description}</p>}
+            {i.antiBlockEnabled && i.additionalDomains.length > 0 && <p className="rounded bg-site-card px-3 py-2 font-site-meta text-xs text-site-text-secondary">Antibloqueo activo para: {i.additionalDomains.join(', ')}</p>}
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 font-site-meta text-sm" data-testid="info-preview">
               {rows
                 .filter(([, v]) => v.trim())
@@ -288,11 +358,12 @@ export function SeoSection() {
   const { draft } = useSettings()
   const { notes } = useContenidos()
   const s = draft.seo
+  const base = siteBase(draft)
   const host = (() => {
     try {
-      return new URL(s.canonicalBase).host
+      return new URL(base).host
     } catch {
-      return s.canonicalBase
+      return base
     }
   })()
   // Ejemplo real: una nota publicada. Sus metadatos propios prevalecen sobre los globales.
@@ -314,7 +385,7 @@ export function SeoSection() {
               <TextField path="seo.shareSiteName" label="Nombre del sitio para compartir" />
               <SelectField path="seo.language" label="Idioma" options={Object.entries(LANGUAGES).map(([value, label]) => ({ value, label }))} />
             </div>
-            <TextField path="seo.canonicalBase" label="URL canónica base" placeholder="https://…" spellCheck={false} />
+            <TextField path="seo.canonicalBase" label="URL canónica base (opcional)" placeholder="https://…" spellCheck={false} hint="Vacía = se usa el dominio principal de Información general." />
           </FormCard>
           <FormCard title="Imagen para redes (Open Graph)">
             <ImageSourceField path="seo.ogImage" label="Imagen predeterminada" kind="social" previewClass="max-h-16" hint="Se usa cuando la nota no tiene imagen principal. Recomendado 1200 × 630 px." />
@@ -432,6 +503,114 @@ export function IntegrationsSection() {
             <LockKeyhole className="mt-0.5 size-4 shrink-0 text-ink-secondary" aria-hidden />
             Las integraciones que necesitan credenciales privadas (APIs de redes sociales, envío de newsletters, servicios de pago, almacenamiento en la nube) se configurarán cuando exista un backend que guarde los secretos cifrados del lado del servidor. Nunca en el navegador.
           </p>
+        </FormCard>
+      }
+    />
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Código rápido (ajustes de producción en CSS y JS)
+// ---------------------------------------------------------------------------
+
+const newSnippet = (): CustomCodeSnippet => ({ id: uid('codigo'), label: '', kind: 'css', scopes: CUSTOM_CODE_SCOPES.map((s) => s.value), code: '', enabled: true })
+
+export function CustomCodeSection() {
+  const { draft, update, errors } = useSettings()
+  const list = draft.customCode
+  const set = (next: CustomCodeSnippet[]) => update((d) => ({ ...d, customCode: next }))
+  const patch = (id: string, p: Partial<CustomCodeSnippet>) => set(list.map((c) => (c.id === id ? { ...c, ...p } : c)))
+  const active = list.filter((c) => c.enabled && c.code.trim())
+  return (
+    <SectionLayout
+      form={
+        <>
+          <Notice tone="warning">
+            Ajustes temporales para corregir en producción. Se cargan solo en el sitio público y solo en las páginas que marques, para no cargarlos de más. No afectan al panel ni a las vistas previas. Pasá lo
+            definitivo al código del proyecto.
+          </Notice>
+          <FormCard title="Correcciones" description="Hasta 20. Una hoja de estilos (CSS) o un script (JS) por corrección.">
+            {list.length === 0 && <p className="text-xs text-ink-secondary">Ninguna corrección cargada.</p>}
+            <ul className="space-y-3" data-testid="custom-code-list">
+              {list.map((c, i) => (
+                <li key={c.id} className="space-y-3 rounded-md border border-line-soft p-3" data-testid={`custom-code-${i}`}>
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <Field label="Nombre" htmlFor={`cc-label-${c.id}`} error={errors[`customCode.${i}.label`]}>
+                        <TextInput id={`cc-label-${c.id}`} value={c.label} placeholder="Ej.: Ajuste de portada" onChange={(e) => patch(c.id, { label: e.target.value })} aria-invalid={Boolean(errors[`customCode.${i}.label`])} className="h-9" />
+                      </Field>
+                    </div>
+                    <div className="w-24 shrink-0">
+                      <Field label="Tipo" htmlFor={`cc-kind-${c.id}`}>
+                        <Select id={`cc-kind-${c.id}`} value={c.kind} onChange={(e) => patch(c.id, { kind: e.target.value as CustomCodeKind })} className="h-9">
+                          <option value="css">CSS</option>
+                          <option value="js">JS</option>
+                        </Select>
+                      </Field>
+                    </div>
+                    <div className="flex items-center gap-1 pt-6">
+                      <Checkbox label="Activa" checked={c.enabled} onChange={(e) => patch(c.id, { enabled: e.target.checked })} data-testid={`custom-code-enabled-${i}`} />
+                      <IconButton label={`Quitar ${c.label || 'la corrección'}`} onClick={() => set(list.filter((x) => x.id !== c.id))}>
+                        <Trash2 className="size-4" />
+                      </IconButton>
+                    </div>
+                  </div>
+                  <fieldset>
+                    <legend className="mb-1 text-label font-semibold text-ink">Dónde se carga</legend>
+                    <div className="flex flex-wrap gap-x-5 gap-y-1">
+                      {CUSTOM_CODE_SCOPES.map((s) => (
+                        <Checkbox
+                          key={s.value}
+                          label={s.label}
+                          checked={c.scopes.includes(s.value)}
+                          onChange={(e) => patch(c.id, { scopes: e.target.checked ? [...c.scopes, s.value] : c.scopes.filter((x) => x !== s.value) })}
+                          data-testid={`custom-code-scope-${s.value}-${i}`}
+                        />
+                      ))}
+                    </div>
+                    {errors[`customCode.${i}.scopes`] && <p className="mt-1 text-xs text-danger-ink">{errors[`customCode.${i}.scopes`]}</p>}
+                  </fieldset>
+                  <Field label={`Código ${c.kind.toUpperCase()}`} htmlFor={`cc-code-${c.id}`} error={errors[`customCode.${i}.code`]}>
+                    <TextArea
+                      id={`cc-code-${c.id}`}
+                      rows={6}
+                      value={c.code}
+                      spellCheck={false}
+                      placeholder={c.kind === 'css' ? '.clase { color: red; }' : "document.querySelector('.algo')?.remove()"}
+                      onChange={(e) => patch(c.id, { code: e.target.value })}
+                      aria-invalid={Boolean(errors[`customCode.${i}.code`])}
+                      className="font-mono text-xs"
+                      data-testid={`custom-code-text-${i}`}
+                    />
+                  </Field>
+                </li>
+              ))}
+            </ul>
+            {errors['customCode'] && <p className="text-xs text-danger-ink">{errors['customCode']}</p>}
+            <Button size="sm" variant="ghost" disabled={list.length >= 20} onClick={() => set([...list, newSnippet()])} data-testid="custom-code-add">
+              <Plus className="size-3.5" aria-hidden /> Agregar corrección
+            </Button>
+          </FormCard>
+        </>
+      }
+      preview={
+        <FormCard title="Dónde se está cargando" testId="custom-code-summary">
+          {active.length === 0 ? (
+            <p className="text-sm text-ink-secondary" data-testid="custom-code-summary-empty">
+              Ninguna corrección activa.
+            </p>
+          ) : (
+            <ul className="space-y-1 text-sm text-ink-2" data-testid="custom-code-summary-list">
+              {CUSTOM_CODE_SCOPES.map((s) => {
+                const items = active.filter((c) => c.scopes.includes(s.value))
+                return (
+                  <li key={s.value}>
+                    <span className="font-semibold text-ink">{s.label}:</span> {items.length === 0 ? 'nada' : items.map((c) => c.label || '(sin nombre)').join(', ')}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </FormCard>
       }
     />

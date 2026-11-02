@@ -1,6 +1,7 @@
 // Validación de la configuración del sitio. Funciones puras: las usa el formulario y se podrán
 // reutilizar en el backend. Los errores se indexan por ruta ('identity.name', 'social.2.url'…).
 import { LANGUAGES, PALETTE_FIELDS, SYSTEM_FONTS } from './defaults'
+import { normalizeDomainHost } from './antiBlock'
 import { HEX } from '../../lib/color'
 import { isMediaRef } from '../../lib/mediaRef'
 import type { LinkItem, SettingsSection, SitePalette, SiteSettings } from './types'
@@ -118,7 +119,6 @@ export function validateSettings(s: SiteSettings): SettingsErrors {
   range(e, 'layout.breakpoints.tablet', l.breakpoints.tablet, 360, 1200, ' px')
   range(e, 'layout.breakpoints.desktop', l.breakpoints.desktop, 600, 2000, ' px')
   if (!e['layout.breakpoints.desktop'] && l.breakpoints.desktop <= l.breakpoints.tablet) e['layout.breakpoints.desktop'] = 'Tiene que ser mayor que el de tablet.'
-  range(e, 'layout.sidebarWidth', l.sidebarWidth, 160, 480, ' px')
 
   // Cabecera
   range(e, 'header.height', s.header.height, 40, 160, ' px')
@@ -145,6 +145,23 @@ export function validateSettings(s: SiteSettings): SettingsErrors {
   if (s.info.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.info.email)) e['info.email'] = 'Correo no válido.'
   if (s.info.phone && !/^\+?[0-9 ()-]{6,20}$/.test(s.info.phone)) e['info.phone'] = 'Solo números, espacios, paréntesis, guiones y + inicial.'
   for (const key of ['siteUrl', 'privacyUrl', 'termsUrl'] as const) if (s.info[key] && !isHttpsUrl(s.info[key])) e[`info.${key}`] = 'URL https completa (https://…).'
+  const seenDomains = new Set<string>()
+  const mainHost = (() => {
+    try {
+      return new URL(s.info.siteUrl).hostname.toLowerCase()
+    } catch {
+      return ''
+    }
+  })()
+  s.info.additionalDomains.forEach((raw, i) => {
+    const host = normalizeDomainHost(raw)
+    if (!host) e[`info.additionalDomains.${i}`] = 'Escribí solo el dominio u host (por ejemplo: ejemplo.com o www.ejemplo.com).'
+    else if (host === mainHost) e[`info.additionalDomains.${i}`] = 'Ese dominio ya es el principal.'
+    else if (seenDomains.has(host)) e[`info.additionalDomains.${i}`] = 'Ese dominio ya está en la lista.'
+    else seenDomains.add(host)
+  })
+  if (s.info.antiBlockEnabled && !s.info.siteUrl) e['info.antiBlockEnabled'] = 'Definí primero el dominio principal.'
+  if (s.info.antiBlockEnabled && s.info.additionalDomains.length === 0) e['info.additionalDomains'] = 'Agregá al menos un dominio alternativo.'
 
   // Redes sociales
   s.social.forEach((r, i) => {
@@ -158,7 +175,7 @@ export function validateSettings(s: SiteSettings): SettingsErrors {
   maxLength(e, 'seo.defaultDescription', s.seo.defaultDescription, 200)
   if (!isImageSource(s.seo.ogImage)) e['seo.ogImage'] = 'Usá una URL https o subí una imagen PNG, JPG o WebP.'
   if (!LANGUAGES[s.seo.language]) e['seo.language'] = 'Elegí un idioma de la lista.'
-  if (!isHttpsUrl(s.seo.canonicalBase)) e['seo.canonicalBase'] = 'URL https completa (https://…).'
+  if (s.seo.canonicalBase && !isHttpsUrl(s.seo.canonicalBase)) e['seo.canonicalBase'] = 'URL https completa (https://…).'
   if (!s.seo.titleTemplate.includes('%s')) e['seo.titleTemplate'] = 'Tiene que incluir %s (el título de la nota o página).'
   maxLength(e, 'seo.titleTemplate', s.seo.titleTemplate, 80)
 
@@ -173,6 +190,14 @@ export function validateSettings(s: SiteSettings): SettingsErrors {
       if (looksSecret(item.name, item.value)) e[`integrations.${list}.${i}.value`] = 'Parece una credencial privada: no se guarda en el navegador. Queda pendiente del backend.'
     })
   }
+
+  // Código rápido (ajustes temporales de producción)
+  if (s.customCode.length > 20) e['customCode'] = 'Hasta 20 correcciones.'
+  s.customCode.forEach((c, i) => {
+    if (!c.label.trim()) e[`customCode.${i}.label`] = 'Poné un nombre para reconocerla.'
+    if (!c.code.trim()) e[`customCode.${i}.code`] = 'Escribí el código.'
+    if (c.enabled && c.scopes.length === 0) e[`customCode.${i}.scopes`] = 'Marcá al menos una página donde cargarla.'
+  })
   return e
 }
 

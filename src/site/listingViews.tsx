@@ -66,9 +66,9 @@ function ListingPage({ label, title, description, image, notes, page, base, empt
   const list = paginate(notes, page)
   const pageHref = (n: number) => (n === 1 ? base : `${base}${base.includes('?') ? '&' : '?'}pagina=${n}`)
   return (
-    <SiteFrame>
+    <SiteFrame constrained={false}>
       <SiteMenuHeader pageType="pagina" settings={settings} />
-      <main className="py-8" style={{ paddingInline: 'var(--site-margin)' }} data-testid={testId}>
+      <main className="mx-auto py-8" style={{ maxWidth: 'var(--site-container)', paddingInline: 'var(--site-margin)' }} data-testid={testId}>
         <header className="mb-6 flex gap-4 border-b-2 border-site-text pb-4">
           {image}
           <div className="min-w-0">
@@ -127,7 +127,7 @@ function ListingTemplatePage({ kind, info, testId }: { kind: 'tag' | 'autor'; in
   const template = listingTemplate(kind, data)
   if (!template) return <NotFoundView />
   return (
-    <SiteFrame background={resolvePage(template.styles, settings).pageBg.value}>
+    <SiteFrame background={resolvePage(template.styles, settings).pageBg.value} constrained={false}>
       <NoteTemplateView key={`${kind}-${info.id}`} template={template} section={listingSubject(kind, info)} notes={notes} settings={settings} breakpoint="auto" testId={testId} />
     </SiteFrame>
   )

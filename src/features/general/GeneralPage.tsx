@@ -7,7 +7,7 @@ import { useConfirm } from '../../components/ui/confirmContext'
 import { SECTION_META, SECTION_ORDER } from './defaults'
 import { FontLinks } from './FontLinks'
 import { activeExternalFonts } from './theme'
-import { FooterSection, HeaderSection, InfoSection, IntegrationsSection, SeoSection, SocialSection } from './SectionsContent'
+import { FooterSection, HeaderSection, InfoSection, IntegrationsSection, SeoSection, SocialSection, CustomCodeSection } from './SectionsContent'
 import { IdentitySection, LayoutSection, ThemeSection, TypographySection } from './SectionsSite'
 import { useSettings, type SettingsStatus } from './settingsStoreContext'
 import type { SettingsSection } from './types'
@@ -47,6 +47,7 @@ const SECTION_COMPONENTS: Record<SettingsSection, () => React.JSX.Element> = {
   social: SocialSection,
   seo: SeoSection,
   integrations: IntegrationsSection,
+  customCode: CustomCodeSection,
 }
 
 const pathToSection = Object.fromEntries(SECTION_ORDER.map((s) => [SECTION_META[s].path, s])) as Record<string, SettingsSection>
@@ -119,7 +120,7 @@ export function GeneralPage() {
             <Button variant="primary" disabled={!dirty || status === 'saving'} onClick={() => void save()} title="Guardar (Ctrl+S)" data-testid="general-save">
               <Save className="size-4" aria-hidden /> Guardar
             </Button>
-        
+
           </>
         }
       />

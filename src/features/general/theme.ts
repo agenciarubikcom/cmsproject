@@ -61,7 +61,6 @@ export function baseVars(s: SiteSettings): Record<string, string> {
     '--site-margin': px(s.layout.sideMargin),
     '--site-gap': px(s.layout.columnGap),
     '--site-module-gap': px(s.layout.moduleSpacing),
-    '--site-sidebar': px(s.layout.sidebarWidth),
     '--site-header-height': px(s.header.height),
     '--site-header-bg': color(s.header.background),
     '--site-nav-bg': color(s.header.navBackground),

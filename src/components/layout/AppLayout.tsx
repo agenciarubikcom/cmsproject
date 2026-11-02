@@ -48,7 +48,7 @@ export function AppLayout() {
   }, [showDrawer])
 
   return (
-    <div className="flex h-screen min-h-0 overflow-hidden">
+    <div className="flex h-dvh min-h-dvh min-h-0 overflow-hidden">
       {wide && <Sidebar variant={variant} onToggle={() => setChoice(variant === 'full' ? 'rail' : 'full')} />}
       {showDrawer && (
         <div className="fixed inset-0 z-40 flex" role="dialog" aria-modal="true" aria-label="Menú de módulos" data-testid="sidebar-drawer">
@@ -58,7 +58,7 @@ export function AppLayout() {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onOpenMenu={wide ? undefined : () => setDrawerOpen(true)} menuButtonRef={menuButton} menuOpen={showDrawer} />
-        <main className="flex min-h-0 flex-1 flex-col">
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <Outlet />
         </main>
       </div>

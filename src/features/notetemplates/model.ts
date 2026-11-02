@@ -17,8 +17,10 @@ import type { Align, Breakpoint, ElementConfig, ElementInstance, ElementStyle, E
  * v4: regiones opcionales en modo grilla, con layout y diseño reutilizados de Portada/Módulos.
  * v5: el título del encabezado de las regiones en grilla nace oculto.
  * v6: la cabecera y el pie del sitio se muestran siempre salvo que el diseño los deshabilite.
+ * v7: las plantillas dejan de fijar su propio «Ancho del contenedor» (salvo que se elija uno a mano):
+ *     por defecto miden lo mismo que el contenedor del sitio, como el resto de las páginas.
  */
-export const NOTE_TEMPLATES_SCHEMA_VERSION = 6
+export const NOTE_TEMPLATES_SCHEMA_VERSION = 7
 export const MAX_REGIONS = 12
 export const MAX_ELEMENTS_PER_COLUMN = 20
 export const MAX_COLUMNS = 3

@@ -50,7 +50,7 @@ export function createSectionPresets(now: string): NoteTemplate[] {
       'Sección estándar',
       'Encabezado de la sección y sus últimas noticias en lista, con una columna lateral. Es la de las secciones que no eligen otra.',
       now,
-      { contentMaxWidth: 1180 },
+      {},
       ({ region }) => [
         region('Cabecera del sitio', [[['cabecera-sitio']]], [12], { style: { contentWidth: 'completo' } }),
         region('Encabezado', [[['seccion-encabezado']]]),
@@ -64,7 +64,7 @@ export function createSectionPresets(now: string): NoteTemplate[] {
       'Sección en tarjetas',
       'Encabezado con imagen y las noticias en tarjetas de tres columnas, a todo el ancho.',
       now,
-      { contentMaxWidth: 1180 },
+      {},
       ({ region }) => [
         region('Cabecera del sitio', [[['cabecera-sitio']]], [12], { style: { contentWidth: 'completo' } }),
         region('Encabezado', [[['seccion-encabezado', { config: { showImage: true, showDescription: true, showSubsections: true, showPath: true } }]]]),
@@ -84,7 +84,7 @@ export function createPresetTemplates(now: string): NoteTemplate[] {
       region('Imagen', [[['imagen']]]),
       region('Cuerpo', [[['cuerpo'], ['tags']]]),
     ]),
-    template('nt-ancho-completo', 'Imagen a ancho completo', 'Titular centrado y una foto que ocupa todo el ancho de la página.', now, { titleAlign: 'center', contentMaxWidth: 1100 }, ({ region }) => [
+    template('nt-ancho-completo', 'Imagen a ancho completo', 'Titular centrado y una foto que ocupa todo el ancho de la página.', now, { titleAlign: 'center' }, ({ region }) => [
       region('Cabecera del sitio', [[['cabecera-sitio']]], [12], { style: { contentWidth: 'completo' } }),
       region('Titular', [[['seccion', { style: { align: 'center' } }], ['titulo'], ['bajada', { style: { align: 'center' } }], ['metadatos', { style: { align: 'center' } }]]], [12], { style: { paddingY: 16 } }),
       region('Imagen', [[['imagen', { config: { imageRatio: '16/9' } }]]], [12], { style: { fullBleed: true, contentWidth: 'completo' } }),
@@ -92,7 +92,7 @@ export function createPresetTemplates(now: string): NoteTemplate[] {
       region('Cierre', [[['separador'], ['noticias', { preset: 'relacionadas' }]]]),
       region('Pie del sitio', [[['pie-sitio']]], [12], { style: { contentWidth: 'completo' } }),
     ]),
-    template('nt-lateral', 'Nota con columna lateral', 'Cuerpo a dos tercios y una columna lateral con publicidad y más noticias.', now, { contentMaxWidth: 1180 }, ({ region }) => [
+    template('nt-lateral', 'Nota con columna lateral', 'Cuerpo a dos tercios y una columna lateral con publicidad y más noticias.', now, {}, ({ region }) => [
       region('Cabecera del sitio', [[['cabecera-sitio']]], [12], { style: { contentWidth: 'completo' } }),
       region('Titular', [[['volanta'], ['titulo'], ['bajada'], ['metadatos', { config: { showUpdated: true } }]]]),
       region(

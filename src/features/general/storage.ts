@@ -3,9 +3,10 @@
 import { uid } from '../../lib/ids'
 import { quarantine, readStored, RECOVERY_HINT, remoteSaved, removeStored, writeStored } from '../../lib/localStore'
 import { STORAGE_KEYS } from '../../lib/storageKeys'
-import { BUILT_IN_NETWORKS, createDefaultSettings, SETTINGS_SCHEMA_VERSION, SOCIAL_NETWORKS } from './defaults'
+import { BUILT_IN_NETWORKS, createDefaultSettings, CUSTOM_CODE_SCOPE_VALUES, SETTINGS_SCHEMA_VERSION, SOCIAL_NETWORKS } from './defaults'
+import { normalizeDomainHosts } from './antiBlock'
 import { cleanWeights, googleFontsUrl } from './googleFonts/model'
-import type { ExternalFont, IntegrationId, LinkGroup, LinkItem, SiteSettings, SocialLink, SocialNetwork } from './types'
+import type { CustomCodeScope, CustomCodeSnippet, ExternalFont, IntegrationId, LinkGroup, LinkItem, SiteSettings, SocialLink, SocialNetwork } from './types'
 
 export type SettingsLoadResult =
   | { status: 'saved'; data: SiteSettings; savedAt: string | null; normalized: boolean }
@@ -47,6 +48,8 @@ export function normalizeSettings(raw: unknown): SiteSettings {
     const group = mergeWithDefaults<LinkGroup>({ id: '', title: '', links: [] }, g)
     return withId('grupo', { ...group, links: group.links.map(link) })
   })
+  s.info.additionalDomains = normalizeDomainHosts(Array.isArray(s.info.additionalDomains) ? s.info.additionalDomains : [])
+  s.info.antiBlockEnabled = s.info.antiBlockEnabled === true
   s.typography.externalFonts = s.typography.externalFonts.map((raw) => normalizeExternalFont(withId('fuente', mergeWithDefaults<ExternalFont>({ id: '', family: '', url: '', fallback: 'serif', enabled: false, provider: 'manual', weights: [], italic: false }, raw))))
   s.integrations.analytics = s.integrations.analytics.map((i) => withId('int', mergeWithDefaults<IntegrationId>({ id: '', name: '', value: '' }, i)))
   s.integrations.external = s.integrations.external.map((i) => withId('int', mergeWithDefaults<IntegrationId>({ id: '', name: '', value: '' }, i)))
@@ -58,8 +61,29 @@ export function normalizeSettings(raw: unknown): SiteSettings {
     if (!social.some((r) => r.network === network)) social.push({ id: `red-${network}`, network: network as SocialNetwork, label: SOCIAL_NETWORKS[network].label, url: '', visible: true })
   }
   s.social = social
+  s.customCode = normalizeCustomCode(s.customCode)
   s.schemaVersion = SETTINGS_SCHEMA_VERSION
   return s
+}
+
+/**
+ * Ajustes rápidos de producción: se valida el tipo (CSS o JS), las páginas donde se cargan y que el
+ * código sea texto. Una corrección sin páginas marcadas se cargaría en ninguna: queda en todas.
+ */
+function normalizeCustomCode(list: unknown): CustomCodeSnippet[] {
+  if (!Array.isArray(list)) return []
+  return list.map((raw) => {
+    const item = mergeWithDefaults<CustomCodeSnippet>({ id: '', label: '', kind: 'css', scopes: [], code: '', enabled: true }, raw)
+    const scopes = (Array.isArray(item.scopes) ? item.scopes : []).filter((x): x is CustomCodeScope => CUSTOM_CODE_SCOPE_VALUES.includes(x as CustomCodeScope))
+    return {
+      id: item.id || uid('codigo'),
+      label: typeof item.label === 'string' ? item.label : '',
+      code: typeof item.code === 'string' ? item.code : '',
+      kind: item.kind === 'js' ? 'js' : 'css',
+      enabled: item.enabled !== false,
+      scopes: scopes.length > 0 ? scopes : [...CUSTOM_CODE_SCOPE_VALUES],
+    }
+  })
 }
 
 /**

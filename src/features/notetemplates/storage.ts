@@ -30,6 +30,17 @@ function hideRegionTitles(t: NoteTemplate): NoteTemplate {
   }
 }
 
+/**
+ * v7: la plantilla deja de fijar su «Ancho del contenedor»; así las notas y las secciones miden lo mismo
+ * que el contenedor del sitio, como el resto de las páginas. Desde el panel se puede volver a elegir uno.
+ */
+function useContainerWidth(t: NoteTemplate): NoteTemplate {
+  if (t.styles.contentMaxWidth === undefined) return t
+  const styles = { ...t.styles }
+  delete styles.contentMaxWidth
+  return { ...t, styles }
+}
+
 /** Lista guardada normalizada: plantillas válidas, ids únicos y una predeterminada que existe. */
 export function normalizeTemplatesData(raw: unknown, now: string): NoteTemplatesData | null {
   const r = raw && typeof raw === 'object' ? (raw as Partial<NoteTemplatesData>) : null
@@ -42,7 +53,7 @@ export function normalizeTemplatesData(raw: unknown, now: string): NoteTemplates
     const t = normalizeTemplate(item, now)
     if (!t || seen.has(t.id)) continue
     seen.add(t.id)
-    templates.push(legacy ? hideRegionTitles(t) : t)
+    templates.push(legacy ? useContainerWidth(hideRegionTitles(t)) : t)
   }
   const notes = templates.filter((t) => t.pageType === 'articulo')
   if (notes.length === 0) return null

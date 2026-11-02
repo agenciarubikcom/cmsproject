@@ -24,9 +24,9 @@ import { MediaImg } from '../../components/ui/MediaImg'
 /** Formulario a la izquierda y previsualización fija a la derecha (apiladas en pantallas chicas). */
 export function SectionLayout({ form, preview }: { form: ReactNode; preview: ReactNode }) {
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="min-w-0 space-y-5">{form}</div>
-      <div className="min-w-0 space-y-4 xl:sticky xl:top-0">{preview}</div>
+    <div className="flex flex-col items-start gap-5 xl:flex-row">
+      <div className="min-w-0 flex-1 space-y-5 self-stretch">{form}</div>
+      <div className="min-w-0 flex-1 space-y-4 self-stretch xl:sticky xl:top-5">{preview}</div>
     </div>
   )
 }
@@ -367,7 +367,6 @@ export function LayoutSection() {
             <div className="grid gap-4 sm:grid-cols-2">
               <NumberField path="layout.containerMax" label="Ancho máximo del contenedor" min={768} max={2400} unit="px" />
               <NumberField path="layout.articleMax" label="Ancho máximo del cuerpo de las notas" min={480} max={2400} unit="px" />
-              <NumberField path="layout.sidebarWidth" label="Barra lateral de las notas" min={160} max={480} unit="px" hint="Columna lateral del sitio en las notas (relacionadas, publicidad)." />
             </div>
           </FormCard>
           <FormCard title="Espaciado">
@@ -401,15 +400,12 @@ export function LayoutSection() {
               </p>
             </div>
           </figure>
-          <figure aria-label="Nota con barra lateral">
-            <figcaption className="mb-1.5 text-xs font-semibold text-ink-2">Nota con barra lateral</figcaption>
+          <figure aria-label="Cuerpo de las notas dentro del contenedor">
+            <figcaption className="mb-1.5 text-xs font-semibold text-ink-2">Cuerpo de las notas dentro del contenedor</figcaption>
             <div className="rounded-lg bg-hover p-2 ring-1 ring-line-soft">
-              <div className="mx-auto flex rounded bg-white p-2 ring-1 ring-line" style={{ width: pct(l.containerMax), gap: pct(l.columnGap) }}>
+              <div className="mx-auto rounded bg-white p-2 ring-1 ring-line" style={{ width: pct(l.containerMax) }}>
                 <div className="h-20 rounded bg-canvas ring-1 ring-line-soft" style={{ width: `${(Math.min(l.articleMax, l.containerMax) / Math.max(l.containerMax, 1)) * 100}%` }}>
                   <p className="p-1 text-2xs text-ink-secondary">Cuerpo · {l.articleMax} px</p>
-                </div>
-                <div className="h-20 rounded bg-canvas ring-1 ring-line-soft" style={{ width: `${(l.sidebarWidth / Math.max(l.containerMax, 1)) * 100}%` }}>
-                  <p className="p-1 text-2xs text-ink-secondary">Lateral · {l.sidebarWidth} px</p>
                 </div>
               </div>
             </div>

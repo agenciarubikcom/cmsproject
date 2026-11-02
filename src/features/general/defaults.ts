@@ -1,8 +1,8 @@
 // Valores predeterminados completos de la configuración del sitio. DATOS DE DEMOSTRACIÓN: el medio,
 // sus direcciones y dominios (.example) son ficticios.
-import type { FontRole, SettingsSection, SitePalette, SiteSettings, SocialNetwork } from './types'
+import type { CustomCodeScope, FontRole, SettingsSection, SitePalette, SiteSettings, SocialNetwork } from './types'
 
-export const SETTINGS_SCHEMA_VERSION = 1
+export const SETTINGS_SCHEMA_VERSION = 2
 
 /** Paleta clara para un medio periodístico: fondo blanco, texto casi negro, rojo editorial. */
 export const LIGHT_PALETTE: SitePalette = {
@@ -108,6 +108,15 @@ export const SOCIAL_NETWORKS: Record<SocialNetwork, { label: string; placeholder
 
 export const BUILT_IN_NETWORKS: SocialNetwork[] = ['facebook', 'instagram', 'youtube', 'tiktok', 'x', 'linkedin', 'whatsapp']
 
+/** Páginas donde se puede cargar un ajuste rápido (General › Código rápido). */
+export const CUSTOM_CODE_SCOPE_VALUES: CustomCodeScope[] = ['portadas', 'notas', 'secciones']
+
+export const CUSTOM_CODE_SCOPES: Array<{ value: CustomCodeScope; label: string }> = [
+  { value: 'portadas', label: 'Portadas' },
+  { value: 'notas', label: 'Notas' },
+  { value: 'secciones', label: 'Secciones' },
+]
+
 const SECTIONS_MENU = ['Ciudad', 'Economía', 'Ciencia', 'Cultura', 'Deportes']
 const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
@@ -140,7 +149,6 @@ export function createDefaultSettings(): SiteSettings {
       columnGap: 24,
       moduleSpacing: 32,
       breakpoints: { tablet: 600, desktop: 1024 },
-      sidebarWidth: 320,
     },
     header: {
       showLogo: true,
@@ -152,6 +160,7 @@ export function createDefaultSettings(): SiteSettings {
       navBackground: '#1e293b',
       navText: '#ffffff',
       showNav: true,
+      showMenuButton: true,
       sticky: false,
       menu: [{ id: 'menu-inicio', label: 'Inicio', url: '/' }, ...SECTIONS_MENU.map((s) => ({ id: `menu-${slug(s)}`, label: s, url: `/${slug(s)}` }))],
     },
@@ -184,6 +193,8 @@ export function createDefaultSettings(): SiteSettings {
       email: 'redaccion@eldiariodemo.example',
       phone: '',
       siteUrl: 'https://eldiariodemo.example',
+      additionalDomains: [],
+      antiBlockEnabled: false,
       privacyUrl: 'https://eldiariodemo.example/privacidad',
       termsUrl: 'https://eldiariodemo.example/terminos',
     },
@@ -198,6 +209,7 @@ export function createDefaultSettings(): SiteSettings {
       titleTemplate: '%s | %sitio',
     },
     integrations: { googleAnalyticsId: '', tagManagerId: '', analytics: [], external: [] },
+    customCode: [],
     rss: {
       main: { enabled: true, sitemap: true },
       sections: { enabled: true, sitemap: false },
@@ -218,6 +230,7 @@ export const SECTION_META: Record<SettingsSection, { label: string; path: string
   social: { label: 'Redes sociales', path: 'redes', description: 'Perfiles del medio, orden y visibilidad.' },
   seo: { label: 'SEO y compartición', path: 'seo', description: 'Metadatos predeterminados para buscadores y redes.' },
   integrations: { label: 'Integraciones', path: 'integraciones', description: 'Identificadores públicos de analítica y servicios.' },
+  customCode: { label: 'Código rápido (CSS/JS)', path: 'codigo', description: 'Ajustes temporales de CSS y JavaScript, por tipo de página, para corregir en producción.' },
 }
 
-export const SECTION_ORDER: SettingsSection[] = ['identity', 'theme', 'typography', 'layout', 'header', 'footer', 'info', 'social', 'seo', 'integrations']
+export const SECTION_ORDER: SettingsSection[] = ['identity', 'theme', 'typography', 'layout', 'header', 'footer', 'info', 'social', 'seo', 'integrations', 'customCode']

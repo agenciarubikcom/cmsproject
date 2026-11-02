@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } fr
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteError, useRouteLoaderData, type LinksFunction, type MetaFunction, type ShouldRevalidateFunction } from 'react-router'
 import appCss from '../index.css?url'
 import { SiteSurfaceContext } from '../features/general/site/surface'
+import { antiBlockInlineScript } from '../features/general/antiBlock'
 import { activeExternalFonts, buildThemeCss } from '../features/general/theme'
 import { responsiveCss } from '../features/general/site/responsive'
 import type { SiteSettings } from '../features/general/types'
@@ -41,6 +42,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const data = useRouteLoaderData<RootData>('root')
   const settings = data?.settings
   const fonts = settings ? [...new Map(activeExternalFonts(settings).filter((f) => /^https:\/\//.test(f.url)).map((f) => [f.url, f.family])).entries()] : []
+  const antiBlock = settings ? antiBlockInlineScript(settings) : null
   return (
     <html lang={settings?.seo.language || settings?.identity.language || 'es'}>
       <head>
@@ -54,6 +56,7 @@ export function Layout({ children }: { children: ReactNode }) {
         {fonts.map(([url, family]) => (
           <link key={url} rel="stylesheet" href={url} crossOrigin="anonymous" referrerPolicy="no-referrer" data-site-font={family} />
         ))}
+        {antiBlock ? <script id="site-antiblock" dangerouslySetInnerHTML={{ __html: antiBlock }} /> : null}
       </head>
       <body>
         {children}

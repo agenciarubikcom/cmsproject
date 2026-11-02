@@ -66,8 +66,6 @@ export interface SiteLayout {
   moduleSpacing: number
   /** Desde qué ancho de pantalla se usa el layout de tablet y de escritorio (px). */
   breakpoints: { tablet: number; desktop: number }
-  /** Ancho de la barra lateral del sitio en las notas (px). */
-  sidebarWidth: number
 }
 
 export interface LinkItem {
@@ -95,6 +93,8 @@ export interface SiteHeader {
   navBackground: string
   navText: string
   showNav: boolean
+  /** Botón de menú (hamburguesa) en la cabecera: da acceso al menú aunque no se vea la navegación. */
+  showMenuButton: boolean
   sticky: boolean
   menu: LinkItem[]
 }
@@ -116,7 +116,12 @@ export interface SiteInfo {
   address: string
   email: string
   phone: string
+  /** Dominio principal del sitio (marca blanca), en https. */
   siteUrl: string
+  /** Dominios alternativos que pueden redirigir al principal si este vuelve a estar accesible. */
+  additionalDomains: string[]
+  /** Antibloqueo: si entra por un alias y el principal responde, vuelve al dominio principal. */
+  antiBlockEnabled: boolean
   privacyUrl: string
   termsUrl: string
 }
@@ -173,6 +178,29 @@ export interface SiteRssSettings {
   authors: RssFeedSettings
 }
 
+/** Tipo de corrección rápida: hoja de estilos o script. */
+export type CustomCodeKind = 'css' | 'js'
+
+/** Dónde se carga una corrección rápida (para no cargarla donde no hace falta). */
+export type CustomCodeScope = 'portadas' | 'notas' | 'secciones'
+
+/**
+ * Ajuste rápido de producción: CSS o JS que se inyecta en el sitio público solo en las páginas
+ * indicadas. Es un parche temporal: lo definitivo se incorpora al código del proyecto.
+ */
+export interface CustomCodeSnippet {
+  id: string
+  /** Nombre para reconocerlo en la lista. */
+  label: string
+  kind: CustomCodeKind
+  /** Páginas donde se carga. */
+  scopes: CustomCodeScope[]
+  /** El código, tal cual se inyecta. */
+  code: string
+  /** Apagada: se guarda pero no se carga. */
+  enabled: boolean
+}
+
 export interface SiteIdentity {
   name: string
   shortName: string
@@ -198,6 +226,8 @@ export interface SiteSettings {
   seo: SiteSeo
   integrations: SiteIntegrations
   rss: SiteRssSettings
+  /** Ajustes rápidos de producción: CSS y JS por tipo de página (ver CustomCodeSnippet). */
+  customCode: CustomCodeSnippet[]
 }
 
 export type SettingsSection = keyof Omit<SiteSettings, 'schemaVersion' | 'rss'>
